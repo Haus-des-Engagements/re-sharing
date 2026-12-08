@@ -4,7 +4,7 @@ Date: 2026-01-16
 
 ## Status
 
-Proposed
+Superseded by [30. Lending app](0030-Lending-App.md)
 
 ## Context
 
