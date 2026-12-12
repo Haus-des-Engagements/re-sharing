@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% load i18n %}
+
+{% block content %}
+  <div class="my-3">
+    <nav class="breadcrumb-nav" aria-label="breadcrumb">
+      <ol class="breadcrumb rounded-3">
+        <li class="breadcrumb-item">
+          <a href="{% url 'dashboards:users_bookings_and_permissions' %}">{% trans "My Dashboard" %}</a>
+        </li>
+        <li class="breadcrumb-item">
+          <a href="{% url 'lending:list-loans' %}">{% trans "My equipment loans" %}</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">{% trans "Equipment Booking" %}</li>
+      </ol>
+    </nav>
+  </div>
+  <h1 class="mt-4">
+    {% trans "Equipment Booking" %}
+    <span class="fs-4 badge text-bg-status-{{ loan.status }}">{{ loan.get_status_display }}</span>
+  </h1>
+  <div class="row">
+    <div class="col-md-8">
+      <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h5 class="mb-0">{% trans "Booking Details" %}</h5>
+          {% if loan.is_cancelable %}
+            <button class="btn btn-outline-danger btn-sm"
+                    hx-confirm="{% trans 'Are you sure you want to cancel this entire booking?' %}"
+                    hx-post="{% url 'lending:cancel-loan' slug=loan.slug %}"
+                    hx-swap="none">
+              <svg width="1em" height="1em">
+                <use href="#bi-x-octagon" />
+              </svg>
+              {% trans "Cancel Entire Booking" %}
+            </button>
+          {% endif %}
+        </div>
+        <div class="card-body">
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <strong>{% trans "Organization" %}:</strong>
+              <p>
+                <a href="{% url 'organizations:show-organization' loan.organization.slug %}">{{ loan.organization.name }}</a>
+              </p>
+            </div>
+            <div class="col-md-6">
+              <strong>{% trans "Booked by" %}:</strong>
+              <p>{{ loan.user.get_full_name }} ({{ loan.user.email }})</p>
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-md-6">
+              <strong>{% trans "Created" %}:</strong>
+              <p class="mb-0">{{ loan.created|date:"d.m.Y H:i" }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% include "lending/_loan_lines.html" with cancel_line_url_name="lending:cancel-loan-line" %}
+    </div>
+    <div class="col-md-4">
+      {% include "lending/_loan_period.html" %}
+      {% if loan.status == 2 %}
+        <div class="card border-success mb-4">
+          <div class="card-body">
+            <h5 class="card-title text-success">
+              <svg width="1em" height="1em">
+                <use href="#bi-check-circle" />
+              </svg>
+              {% trans "Booking Confirmed" %}
+            </h5>
+            <p class="card-text">{% trans "Your equipment is confirmed. Please pick up the items at the scheduled time." %}</p>
+          </div>
+        </div>
+      {% elif loan.status == 1 %}
+        <div class="card border-warning mb-4">
+          <div class="card-body">
+            <h5 class="card-title text-warning">
+              <svg width="1em" height="1em">
+                <use href="#bi-hourglass-split" />
+              </svg>
+              {% trans "Awaiting Confirmation" %}
+            </h5>
+            <p class="card-text">{% trans "Your booking request is pending. You will be notified once it's confirmed." %}</p>
+          </div>
+        </div>
+      {% elif loan.status == 3 %}
+        <div class="card border-danger mb-4">
+          <div class="card-body">
+            <h5 class="card-title text-danger">
+              <svg width="1em" height="1em">
+                <use href="#bi-x-circle" />
+              </svg>
+              {% trans "Booking Cancelled" %}
+            </h5>
+            <p class="card-text">{% trans "This booking has been cancelled." %}</p>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock content %}

@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 
 {% load i18n %}
-{% load static %}
-{% load tz %}
 
 {% block content %}
   <div class="my-3">
@@ -12,7 +10,7 @@
           <a href="{% url 'dashboards:users_bookings_and_permissions' %}">{% trans "My Dashboard" %}</a>
         </li>
         <li class="breadcrumb-item">
-          <a href="{% url 'bookings:create-item-booking' %}">{% trans "Borrow Equipment" %}</a>
+          <a href="{% url 'lending:create-loan' %}">{% trans "Borrow Equipment" %}</a>
         </li>
         <li class="breadcrumb-item active" aria-current="page">{% trans "Preview" %}</li>
       </ol>
@@ -30,21 +28,21 @@
           <div class="row mb-3">
             <div class="col">
               <strong>{% trans "Pickup Date" %}:</strong>
-              <p>{{ pickup_date }} - {{ booking_data.pickup_time }}</p>
+              <p>{{ loan_request.pickup_from|date:"DATE_FORMAT" }} - {{ loan_request.pickup_from|time:"H:i" }}</p>
             </div>
             <div class="col-md-6">
               <strong>{% trans "Return Date" %}:</strong>
-              <p>{{ return_date }} - {{ booking_data.return_time }}</p>
+              <p>{{ loan_request.return_until|date:"DATE_FORMAT" }} - {{ loan_request.return_until|time:"H:i" }}</p>
             </div>
           </div>
           <div class="row mb-3">
             <div class="col-md-6">
               <strong>{% trans "Organization" %}:</strong>
-              <p>{{ booking_data.organization_name }}</p>
+              <p>{{ loan_request.organization.name }}</p>
             </div>
             <div class="col-md-6">
               <strong>{% trans "Duration" %}:</strong>
-              <p>{{ booking_data.num_days }} {% trans "days" %}</p>
+              <p>{{ loan_request.days }} {% trans "days" %}</p>
             </div>
           </div>
         </div>
@@ -65,21 +63,21 @@
               </tr>
             </thead>
             <tbody>
-              {% for item in booking_data.items %}
+              {% for line in loan_request.lines %}
                 <tr>
-                  <td>{{ item.resource_name }}</td>
-                  <td class="text-center">{{ item.quantity }}</td>
-                  <td class="text-center">{{ booking_data.num_days }}</td>
+                  <td>{{ line.item.name }}</td>
+                  <td class="text-center">{{ line.quantity }}</td>
+                  <td class="text-center">{{ loan_request.days }}</td>
                   <td class="text-end">
-                    {% if item.daily_rate %}
-                      {{ item.daily_rate|floatformat:2 }} €
+                    {% if line.daily_rate %}
+                      {{ line.daily_rate|floatformat:2 }} €
                     {% else %}
                       -
                     {% endif %}
                   </td>
                   <td class="text-end">
-                    {% if item.total %}
-                      {{ item.total|floatformat:2 }} €
+                    {% if line.total_amount %}
+                      {{ line.total_amount|floatformat:2 }} €
                     {% else %}
                       -
                     {% endif %}
@@ -90,7 +88,7 @@
             <tfoot class="table-light">
               <tr>
                 <th colspan="4" class="text-end">{% trans "Total Amount" %}:</th>
-                <th class="text-end">{{ booking_data.total_amount|floatformat:2 }} €</th>
+                <th class="text-end">{{ loan_request.total_amount|floatformat:2 }} €</th>
               </tr>
             </tfoot>
           </table>
@@ -98,7 +96,7 @@
       </div>
     </div>
   </div>
-  <form method="post" action="{% url 'bookings:preview-item-booking' %}">
+  <form method="post" action="{% url 'lending:preview-loan' %}">
     {% csrf_token %}
     <input type="hidden" name="confirm" value="1" />
     <div class="form-check my-4">

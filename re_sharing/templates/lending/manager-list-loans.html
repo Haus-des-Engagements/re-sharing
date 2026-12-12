@@ -1,15 +1,13 @@
 {% extends "base.html" %}
 
 {% load i18n %}
-{% load static %}
-{% load tz %}
 
 {% block content %}
   <h1 class="mt-4">{% trans "Manage Equipment Bookings" %}</h1>
   <form class="row gx-3 gy-2 align-items-center mt-3"
         method="get"
-        hx-get="{% url 'bookings:manager-item-bookings' %}"
-        hx-target="#booking-groups-list"
+        hx-get="{% url 'lending:manager-list-loans' %}"
+        hx-target="#loan-list"
         hx-trigger="input changed delay:300ms, keyup, change"
         hx-indicator="#spinner"
         hx-push-url="true"
@@ -54,13 +52,13 @@
     <div id="spinner"
          class="spinner-border col-auto htmx-indicator"
          role="status">
-      <span class="visually-hidden">Loading...</span>
+      <span class="visually-hidden">{% trans "Loading..." %}</span>
     </div>
   </form>
-  <div id="booking-groups-list">
-    {% partialdef manager-item-bookings-list inline %}
+  <div id="loan-list">
+    {% partialdef loan-list inline %}
     <div class="table-responsive mt-4">
-      <table class="table table-hover sortable" id="item-bookings-table">
+      <table class="table table-hover sortable" id="loans-table">
         <thead>
           <tr>
             <th scope="col">{% trans "#" %}</th>
@@ -77,37 +75,37 @@
           </tr>
         </thead>
         <tbody>
-          {% for booking_group in booking_groups %}
-            <tr id="tr-{{ booking_group.slug }}">
-              {% partialdef manager-booking-group-item inline %}
-              <td sorttable_customkey="{{ booking_group.id }}">
-                <a href="{% url 'bookings:manager-show-booking-group' slug=booking_group.slug %}">#{{ booking_group.id }}</a>
+          {% for loan in loans %}
+            <tr id="tr-{{ loan.slug }}">
+              {% partialdef loan-row inline %}
+              <td sorttable_customkey="{{ loan.id }}">
+                <a href="{% url 'lending:manager-show-loan' slug=loan.slug %}">#{{ loan.id }}</a>
               </td>
-              <td sorttable_customkey="{{ booking_group.created|date:'YmdHi' }}">{{ booking_group.created|date:"d.m.Y H:i" }}</td>
+              <td sorttable_customkey="{{ loan.created|date:'YmdHi' }}">{{ loan.created|date:"d.m.Y H:i" }}</td>
               <td>
-                <a href="{% url 'organizations:show-organization' booking_group.organization.slug %}">{{ booking_group.organization.name }}</a>
+                <a href="{% url 'organizations:show-organization' loan.organization.slug %}">{{ loan.organization.name }}</a>
               </td>
-              <td>{{ booking_group.user.get_full_name }}</td>
+              <td>{{ loan.user.get_full_name }}</td>
               <td>
-                {% for booking in booking_group.bookings_of_bookinggroup.all %}
-                  {{ booking.quantity }}x {{ booking.resource.name }}
+                {% for line in loan.loanlines_of_loan.all %}
+                  {% if line.is_cancelled %}
+                    <s class="text-body-secondary">{{ line.quantity }}x {{ line.item.name }}</s>
+                  {% else %}
+                    {{ line.quantity }}x {{ line.item.name }}
+                  {% endif %}
                   {% if not forloop.last %},{% endif %}
                 {% endfor %}
               </td>
-              <td sorttable_customkey="{{ booking_group.get_pickup_date|date:'Ymd' }}">
-                {% with first_booking=booking_group.bookings_of_bookinggroup.first %}
-                  {% if first_booking %}
-                    {{ first_booking.timespan.lower|date:"d.m." }} - {{ first_booking.timespan.upper|date:"d.m.Y" }}
-                  {% endif %}
-                {% endwith %}
+              <td sorttable_customkey="{{ loan.pickup_from|date:'YmdHi' }}">
+                {{ loan.pickup_from|date:"d.m." }} - {{ loan.return_until|date:"d.m.Y" }}
               </td>
-              <td sorttable_customkey="{{ booking_group.total_amount }}">{{ booking_group.total_amount|floatformat:2 }} €</td>
+              <td sorttable_customkey="{{ loan.total_amount }}">{{ loan.total_amount|floatformat:2 }} €</td>
               <td>
-                <span class="fs-6 badge text-bg-status-{{ booking_group.status }}">{{ booking_group.get_status_display }}</span>
+                <span class="fs-6 badge text-bg-status-{{ loan.status }}">{{ loan.get_status_display }}</span>
               </td>
               <td>
                 <a class="btn btn-sm btn-outline-primary"
-                   href="{% url 'bookings:manager-show-booking-group' slug=booking_group.slug %}">
+                   href="{% url 'lending:manager-show-loan' slug=loan.slug %}">
                   <svg width="1em" height="1em">
                     <use href="#bi-eye" />
                   </svg>
@@ -115,21 +113,21 @@
                 </a>
               </td>
               <td>
-                {% if booking_group.is_confirmable %}
-                  <button type="submit"
+                {% if loan.is_confirmable %}
+                  <button type="button"
                           class="btn btn-sm btn-outline-success"
-                          hx-patch="{% url 'bookings:manager-confirm-booking-group' slug=booking_group.slug %}"
-                          hx-target="#tr-{{ booking_group.slug }}"
+                          hx-post="{% url 'lending:manager-confirm-loan' slug=loan.slug %}"
+                          hx-target="#tr-{{ loan.slug }}"
                           hx-swap="innerHTML">{% trans "Confirm" %}</button>
                 {% endif %}
               </td>
               <td>
-                {% if booking_group.is_cancelable %}
-                  <button type="submit"
+                {% if loan.is_cancelable %}
+                  <button type="button"
                           class="btn btn-sm btn-outline-danger"
                           hx-confirm="{% trans 'Are you sure you want to cancel this booking?' %}"
-                          hx-patch="{% url 'bookings:manager-cancel-booking-group' slug=booking_group.slug %}"
-                          hx-target="#tr-{{ booking_group.slug }}"
+                          hx-post="{% url 'lending:manager-cancel-loan' slug=loan.slug %}"
+                          hx-target="#tr-{{ loan.slug }}"
                           hx-swap="innerHTML">{% trans "Cancel" %}</button>
                 {% endif %}
               </td>
@@ -137,15 +135,15 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="10" class="text-center text-muted py-4">{% trans "No equipment bookings found." %}</td>
+            <td colspan="11" class="text-center text-muted py-4">{% trans "No equipment bookings found." %}</td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
     <script>
-      var itemBookingsTable = document.getElementById("item-bookings-table");
-      if (itemBookingsTable) {
-        sorttable.makeSortable(itemBookingsTable);
+      var loansTable = document.getElementById("loans-table");
+      if (loansTable) {
+        sorttable.makeSortable(loansTable);
       }
     </script>
   </div>

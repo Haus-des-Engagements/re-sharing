@@ -10,13 +10,16 @@ from django.http import HttpResponseRedirect
 from django.test import Client
 from django.test import RequestFactory
 from django.test import TestCase
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateformat import format as date_format
 
-from re_sharing.bookings.models import BookingGroup
 from re_sharing.bookings.tests.factories import BookingFactory
 from re_sharing.dashboards.views import users_bookings_and_permissions_dashboard_view
+from re_sharing.lending.tests.factories import ItemFactory
+from re_sharing.lending.tests.factories import LoanFactory
+from re_sharing.lending.tests.factories import LoanLineFactory
 from re_sharing.organizations.models import BookingPermission
 from re_sharing.organizations.tests.factories import BookingPermissionFactory
 from re_sharing.organizations.tests.factories import OrganizationFactory
@@ -49,6 +52,11 @@ class TestDashboardLayout(TestCase):
     def _make_manager(self):
         ManagerFactory(user=self.user)
 
+    def _make_organization_eligible_for_lending(self):
+        self.organization.organization_groups.add(
+            OrganizationGroupFactory(can_borrow_equipment=True)
+        )
+
     def test_renders_cards_without_tables_or_breadcrumb(self):
         response = self._get()
 
@@ -72,6 +80,24 @@ class TestDashboardLayout(TestCase):
             < html.index("My upcoming bookings")
             < html.index("My equipment loans")
         )
+
+    def test_user_of_an_eligible_organization_sees_equipment_loans(self):
+        self._make_organization_eligible_for_lending()
+
+        html = self._get().content.decode()
+
+        assert html.index("My upcoming bookings") < html.index("My equipment loans")
+
+    @override_settings(LENDING_ENABLED=False)
+    def test_nobody_sees_equipment_loans_when_lending_is_off(self):
+        self._make_manager()
+        self._make_organization_eligible_for_lending()
+        LoanFactory(organization=self.organization)
+
+        response = self._get()
+
+        self.assertNotContains(response, "My equipment loans")
+        self.assertNotContains(response, "/lending/")
 
     def test_organization_row_links_to_organization(self):
         response = self._get()
@@ -123,32 +149,39 @@ class TestDashboardLayout(TestCase):
         self.assertContains(response, booking.get_status_display())
         self.assertNotContains(response, ">Details<")
 
-    def test_manager_sees_loan_row_linking_to_booking_group(self):
-        self._make_manager()
-        group = BookingGroup.objects.create(
+    def test_loan_row_links_to_the_loan(self):
+        self._make_organization_eligible_for_lending()
+        loan = LoanFactory(
             organization=self.organization,
-            user=self.user,
-            status=BookingStatus.CONFIRMED,
+            pickup_from=timezone.make_aware(datetime(2030, 3, 4, 12, 0)),  # noqa: DTZ001
+            return_until=timezone.make_aware(datetime(2030, 3, 7, 15, 0)),  # noqa: DTZ001
         )
-        BookingFactory(
-            organization=self.organization,
-            resource=ResourceFactory(name="Beamer"),
-            booking_group=group,
-            quantity=2,
-            is_item_booking=True,
-            start_date=timezone.localdate() + timedelta(days=2),
-            start_time=time(9, 0),
-            end_time=time(17, 0),
-        )
+        LoanLineFactory(loan=loan, item=ItemFactory(name="Beamer"), quantity=2)
 
         response = self._get()
 
-        self.assertContains(
-            response,
-            reverse("bookings:show-booking-group", kwargs={"slug": group.slug}),
-        )
+        self.assertContains(response, f'href="{loan.get_absolute_url()}"')
+        self.assertContains(response, "04.03.\N{EN DASH}07.03.2030")
         self.assertContains(response, "2 Beamer")
-        self.assertContains(response, group.get_status_display())
+        self.assertContains(response, loan.get_status_display())
+
+    def test_only_pending_and_confirmed_loans_of_the_users_organizations(self):
+        self._make_organization_eligible_for_lending()
+        cancelled = LoanFactory(organization=self.organization, status=3)
+        foreign = LoanFactory()
+
+        response = self._get()
+
+        self.assertNotContains(response, cancelled.get_absolute_url())
+        self.assertNotContains(response, foreign.get_absolute_url())
+        self.assertContains(response, "No equipment loans")
+
+    def test_equipment_loans_link_to_the_list_of_loans(self):
+        self._make_organization_eligible_for_lending()
+
+        response = self._get()
+
+        self.assertContains(response, f'href="{reverse("lending:list-loans")}"')
 
     def test_empty_states_are_rows_inside_their_card(self):
         user = UserFactory()
@@ -175,7 +208,7 @@ class TestDashboardLayout(TestCase):
         for url_name, label in [
             ("organizations:create-organization", "New Organization"),
             ("bookings:create-booking", "New Booking Request"),
-            ("bookings:create-item-booking", "Borrow Equipment"),
+            ("lending:create-loan", "Borrow Equipment"),
         ]:
             self.assertContains(response, f'href="{reverse(url_name)}"')
             self.assertContains(response, f'aria-label="{label}"')
@@ -421,6 +454,22 @@ class TestReportingView(TestCase):
         self.client.force_login(self.staff_user)
         response = self.client.get(reverse("dashboards:reports"))
         assert response.status_code == HTTPStatus.OK
+
+    def test_reports_page_links_to_the_lending_report(self):
+        self.client.force_login(self.staff_user)
+
+        response = self.client.get(reverse("dashboards:reports"))
+
+        self.assertContains(response, f'href="{reverse("lending:show-report")}"')
+
+    @override_settings(LENDING_ENABLED=False)
+    def test_reports_page_has_no_lending_report_when_lending_is_off(self):
+        self.client.force_login(self.staff_user)
+
+        response = self.client.get(reverse("dashboards:reports"))
+
+        assert response.status_code == HTTPStatus.OK
+        self.assertNotContains(response, reverse("lending:show-report"))
 
     def test_reporting_view_context_data(self):
         """Test that reporting view provides correct context"""

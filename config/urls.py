@@ -5,6 +5,7 @@ from django.contrib import admin
 from django.urls import include
 from django.urls import path
 from django.views import defaults as default_views
+from django.views.generic import RedirectView
 from django.views.generic import TemplateView
 
 from re_sharing.dashboards.views import home_view
@@ -24,6 +25,22 @@ urlpatterns = [
     path("resources/", include("re_sharing.resources.urls", namespace="resources")),
     path("accounts/", include("allauth.urls")),
     # Your stuff: custom urls includes go here
+    # Lending moved from the bookings into an app of its own; old links keep working.
+    *[
+        path(
+            old_route,
+            RedirectView.as_view(
+                pattern_name=new_name, permanent=True, query_string=True
+            ),
+        )
+        for old_route, new_name in [
+            ("bookings/items/", "lending:create-loan"),
+            ("bookings/items/preview/", "lending:preview-loan"),
+            ("bookings/items/<slug:slug>/", "lending:show-loan"),
+            ("bookings/manager/items/", "lending:manager-list-loans"),
+            ("bookings/manager/items/<slug:slug>/", "lending:manager-show-loan"),
+        ]
+    ],
     path("bookings/", include("re_sharing.bookings.urls", namespace="bookings")),
     path(
         "organizations/",
@@ -33,6 +50,7 @@ urlpatterns = [
     path("dashboard/", include("re_sharing.dashboards.urls", namespace="dashboards")),
     path("agreements/", include("re_sharing.agreements.urls", namespace="agreements")),
     path("emails/", include("re_sharing.emails.urls", namespace="emails")),
+    path("lending/", include("re_sharing.lending.urls", namespace="lending")),
     # Media files
     *static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT),
 ]

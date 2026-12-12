@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% load i18n %}
+
+{% block title %}
+  {% trans "Lending report" %}
+{% endblock title %}
+{% block content %}
+  <div class="my-3">
+    <nav class="breadcrumb-nav" aria-label="breadcrumb">
+      <ol class="breadcrumb rounded-3">
+        <li class="breadcrumb-item">
+          <a href="{% url 'dashboards:reports' %}">{% trans "Reports" %}</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">{% trans "Lending report" %}</li>
+      </ol>
+    </nav>
+  </div>
+  <div class="row mt-4 mb-3">
+    <h1>{% trans "Lending report" %}</h1>
+    <div class="col-md-3">
+      <label for="year-select" class="form-label">{% trans "Year" %}</label>
+      <select id="year-select"
+              class="form-select"
+              hx-get="{% url 'lending:show-report' %}"
+              hx-target="#report-content"
+              name="year">
+        {% for year in available_years %}
+          <option value="{{ year }}" {% if year == selected_year %}selected{% endif %}>{{ year }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div id="report-content">
+    {% partialdef report-content inline %}
+    <p>
+      {% blocktranslate trimmed with count=yearly_totals.lines_count amount=yearly_totals.amount year=selected_year %}
+        {{ count }} items were lent for {{ amount }} € in {{ year }}.
+      {% endblocktranslate %}
+      <br />
+      {% blocktranslate trimmed with count=picked_up_totals.lines_count amount=picked_up_totals.amount %}
+        Until today, {{ count }} of them for {{ amount }} € have been picked up.
+      {% endblocktranslate %}
+      <br />
+      {% blocktranslate trimmed with count=not_yet_invoiced.loans_count amount=not_yet_invoiced.amount %}
+        {{ count }} equipment bookings amounting to {{ amount }} € have not been invoiced yet.
+      {% endblocktranslate %}
+    </p>
+    <div class="table-responsive">
+      <table class="table table-bordered table-sm text-end">
+        <thead>
+          <tr>
+            <th></th>
+            {% for month in months %}<th colspan="3">{{ month }}/{{ selected_year }}</th>{% endfor %}
+          </tr>
+          <tr>
+            <th class="text-start">{% trans "Item" %}</th>
+            {% for month in months %}
+              <th title="{% trans 'Number of lent items' %}">#</th>
+              <th title="{% trans 'Amount' %}">€</th>
+              <th title="{% trans 'Amount not yet invoiced' %}">ni</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td class="w-25 text-truncate text-start">{{ row.item.name }}</td>
+              {% for cell in row.months %}
+                {% if cell.lines_count %}
+                  <td>{{ cell.lines_count }}</td>
+                  <td>{{ cell.amount }}</td>
+                  <td>{{ cell.not_invoiced_amount }}</td>
+                {% else %}
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                {% endif %}
+              {% endfor %}
+            </tr>
+          {% endfor %}
+          <tr class="table-light">
+            <td class="text-start">{% trans "Total" %}</td>
+            {% for total in monthly_totals %}
+              <td>{{ total.lines_count }}</td>
+              <td>{{ total.amount }}</td>
+              <td>{{ total.not_invoiced_amount }}</td>
+            {% endfor %}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  {% endpartialdef %}
+</div>
+{% endblock content %}

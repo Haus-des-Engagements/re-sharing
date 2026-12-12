@@ -83,9 +83,11 @@
                 <li class="nav-item">
                   <a class="nav-link" href="{% url 'resources:list-resources' %}">{% trans "Rooms" %}</a>
                 </li>
-                <li class="nav-item">
-                  <a class="nav-link" href="{% url 'bookings:create-item-booking' %}">{% trans "Lendable Items" %}</a>
-                </li>
+                {% if lending_enabled %}
+                  <li class="nav-item">
+                    <a class="nav-link" href="{% url 'lending:create-loan' %}">{% trans "Lendable Items" %}</a>
+                  </li>
+                {% endif %}
                 <div class="vr"></div>
                 <li class="nav-item">
                   <a class="nav-link"
@@ -107,10 +109,11 @@
                         <a class="dropdown-item"
                            href="{% url 'bookings:manager-list-booking_series' %}">{% translate "Room Booking Series" %}</a>
                       </li>
-                      <li>
-                        <a class="dropdown-item"
-                           href="{% url 'bookings:manager-item-bookings' %}">{% translate "Equipment Bookings" %}</a>
-                      </li>
+                      {% if lending_enabled %}
+                        <li>
+                          <a class="dropdown-item" href="{% url 'lending:manager-list-loans' %}">{% translate "Equipment Bookings" %}</a>
+                        </li>
+                      {% endif %}
                       <li>
                         <a class="dropdown-item"
                            href="{% url 'bookings:manager-list-invoices' %}">{% translate "Invoices" %}</a>
@@ -122,6 +125,11 @@
                         <a class="dropdown-item"
                            href="{% url 'resources:manager-list-resources' %}">{% translate "Resources" %}</a>
                       </li>
+                      {% if lending_enabled %}
+                        <li>
+                          <a class="dropdown-item" href="{% url 'lending:manager-list-items' %}">{% translate "Lendable Items" %}</a>
+                        </li>
+                      {% endif %}
                       <li>
                         <hr class="dropdown-divider" />
                       </li>

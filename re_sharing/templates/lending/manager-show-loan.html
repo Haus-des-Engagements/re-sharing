@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% load i18n %}
+
+{% block content %}
+  <div class="my-3">
+    <nav class="breadcrumb-nav" aria-label="breadcrumb">
+      <ol class="breadcrumb rounded-3">
+        <li class="breadcrumb-item">
+          <a href="{% url 'lending:manager-list-loans' %}">{% trans "Manage Equipment Bookings" %}</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">{{ loan.organization.name }}</li>
+      </ol>
+    </nav>
+  </div>
+  <h1 class="mt-4">
+    {% trans "Equipment Booking" %} #{{ loan.id }}
+    <span class="fs-4 badge text-bg-status-{{ loan.status }}">{{ loan.get_status_display }}</span>
+  </h1>
+  <div class="row">
+    <div class="col-md-8">
+      <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h5 class="mb-0">{% trans "Booking Information" %}</h5>
+          <div class="d-flex gap-2">
+            {% if loan.is_confirmable %}
+              <form method="post"
+                    action="{% url 'lending:manager-confirm-loan' slug=loan.slug %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success">
+                  <svg width="1em" height="1em">
+                    <use href="#bi-check-lg" />
+                  </svg>
+                  {% trans "Confirm All" %}
+                </button>
+              </form>
+            {% endif %}
+            {% if loan.is_cancelable %}
+              <form method="post"
+                    action="{% url 'lending:manager-cancel-loan' slug=loan.slug %}">
+                {% csrf_token %}
+                <button type="submit"
+                        class="btn btn-outline-danger"
+                        onclick="return confirm('{% trans "Are you sure you want to cancel this entire booking?" %}')">
+                  <svg width="1em" height="1em">
+                    <use href="#bi-x-octagon" />
+                  </svg>
+                  {% trans "Cancel All" %}
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <strong>{% trans "Organization" %}:</strong>
+              <p>
+                <a href="{% url 'organizations:show-organization' loan.organization.slug %}">{{ loan.organization.name }}</a>
+              </p>
+            </div>
+            <div class="col-md-6">
+              <strong>{% trans "User" %}:</strong>
+              <p>{{ loan.user.get_full_name }} ({{ loan.user.email }})</p>
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-md-6">
+              <strong>{% trans "Created" %}:</strong>
+              <p class="mb-0">{{ loan.created|date:"d.m.Y H:i" }}</p>
+            </div>
+            <div class="col-md-6">
+              <strong>{% trans "Last Updated" %}:</strong>
+              <p class="mb-0">{{ loan.updated|date:"d.m.Y H:i" }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% include "lending/_loan_lines.html" with cancel_line_url_name="lending:manager-cancel-loan-line" %}
+    </div>
+    <div class="col-md-4">
+      {% include "lending/_loan_period.html" %}
+      {% if loan.invoice_number %}
+        <div class="card mb-4">
+          <div class="card-body">
+            <strong>{% trans "Invoice number" %}:</strong> {{ loan.invoice_number }}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock content %}

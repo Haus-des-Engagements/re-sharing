@@ -29,7 +29,8 @@ WEEKDAY_CHOICES = [
 
 
 class LendingTimeSlot(TimeStampedModel):
-    """Configuration for when lendable items can be picked up or returned."""
+    """The time slots of lending before it moved to the lending app. The rows
+    stay until they are removed after the conversion."""
 
     class SlotType(models.TextChoices):
         PICKUP = "pickup", _("Pickup")
@@ -55,23 +56,7 @@ class LendingTimeSlot(TimeStampedModel):
         ordering = ["slot_type", "weekday"]
 
     def __str__(self):
-        slot_type = self.get_slot_type_display()
-        weekday = self.get_weekday_display()
-        time_range = f"{self.start_time:%H:%M}-{self.end_time:%H:%M}"
-        return f"{slot_type} - {weekday} ({time_range})"
-
-    def get_weekday_short_name(self):
-        """Return short weekday name for display."""
-        short_names = {
-            0: _("Mon"),
-            1: _("Tue"),
-            2: _("Wed"),
-            3: _("Thu"),
-            4: _("Fri"),
-            5: _("Sat"),
-            6: _("Sun"),
-        }
-        return short_names.get(self.weekday, "")
+        return f"{self.slot_type} {self.weekday}"
 
 
 class Manager(TimeStampedModel):

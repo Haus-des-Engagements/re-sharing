@@ -110,9 +110,10 @@ class OrganizationGroupAdmin(ImportExportMixin, admin.ModelAdmin):
         "name",
         "free_bookings_per_year",
         "free_bookings_valid_from",
+        "can_borrow_equipment",
     ]
     search_fields = ["id", "name"]
-    list_filter = ["name"]
+    list_filter = ["name", "can_borrow_equipment"]
     ordering = ["-id"]
 
 

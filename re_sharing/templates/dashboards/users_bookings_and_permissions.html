@@ -53,12 +53,12 @@
         <a href="{% url "bookings:list-bookings" %}">{% trans "Show all bookings" %}</a> {% trans "or" %} <a href="{% url "bookings:list-booking-series" %}">{% trans "show booking series." %}</a>
       </div>
     </section>
-    {% if request.user.is_manager %}
+    {% if show_equipment_loans %}
       <section class="card">
         <div class="card-header d-flex align-items-center justify-content-between gap-2">
           <h2 class="h5 mb-0">{% trans "My equipment loans" %}</h2>
           <a class="btn btn-sm btn-outline-primary flex-shrink-0"
-             href="{% url 'bookings:create-item-booking' %}"
+             href="{% url 'lending:create-loan' %}"
              aria-label="{% trans "Borrow Equipment" %}">
             <svg width="1em" height="1em" aria-hidden="true">
               <use href="#bi-plus-lg" />
@@ -68,10 +68,13 @@
         </div>
         <div class="list-group list-group-flush">
           {% for loan in equipment_loans %}
-            {% include "dashboards/_loan_row.html" %}
+            {% include "lending/_loan_row.html" %}
           {% empty %}
             <div class="list-group-item text-body-secondary fst-italic">{% trans "No equipment loans" %}</div>
           {% endfor %}
+        </div>
+        <div class="card-footer small">
+          <a href="{% url 'lending:list-loans' %}">{% trans "Show all equipment loans" %}</a>
         </div>
       </section>
     {% endif %}

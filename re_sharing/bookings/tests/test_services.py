@@ -596,6 +596,30 @@ def test_filter_bookings_list(
 
 
 @pytest.mark.django_db()
+def test_filter_bookings_list_leaves_out_borrowed_items():
+    """Borrowed items are listed with the loans, not with the bookings."""
+    user = UserFactory()
+    org = OrganizationFactory()
+    BookingPermissionFactory(
+        organization=org, user=user, status=BookingPermission.Status.CONFIRMED
+    )
+    in_a_week = timezone.localdate() + timezone.timedelta(days=7)
+    room_booking = BookingFactory(organization=org, start_date=in_a_week)
+    BookingFactory(organization=org, start_date=in_a_week, is_item_booking=True)
+
+    bookings, _organizations = filter_bookings_list(
+        organization="all",
+        show_past_bookings=True,
+        status="all",
+        user=user,
+        hide_recurring_bookings=False,
+        page_number=1,
+    )
+
+    assert list(bookings) == [room_booking]
+
+
+@pytest.mark.django_db()
 @pytest.mark.parametrize(
     (
         "show_past_bookings",
@@ -2585,210 +2609,6 @@ END:VCALENDAR""".encode()
 
         assert len(events) == 1
         assert events[0]["title"] == "All Day Event"
-
-
-class TestCreateItemBookingGroup(TestCase):
-    """Tests for create_item_booking_group service."""
-
-    def setUp(self):
-        from datetime import time
-
-        from re_sharing.bookings.services_item_bookings import create_item_booking_group
-        from re_sharing.providers.models import LendingTimeSlot
-        from re_sharing.resources.models import Resource
-
-        self.create_item_booking_group = create_item_booking_group
-
-        self.user = UserFactory()
-        self.organization = OrganizationFactory()
-        BookingPermissionFactory(
-            user=self.user,
-            organization=self.organization,
-            status=BookingPermission.Status.CONFIRMED,
-        )
-
-        # is_private=False (default) so any organization can book it
-        self.resource = ResourceFactory(
-            type=Resource.ResourceTypeChoices.LENDABLE_ITEM,
-            quantity_available=5,
-        )
-
-        # No organization_groups on compensation → bookable by all organizations
-        self.compensation = CompensationFactory(daily_rate=10)
-        self.compensation.resource.add(self.resource)
-
-        # Monday pickup, Tuesday return
-        LendingTimeSlot.objects.create(
-            slot_type=LendingTimeSlot.SlotType.PICKUP,
-            weekday=0,
-            start_time=time(10, 0),
-            end_time=time(12, 0),
-        )
-        LendingTimeSlot.objects.create(
-            slot_type=LendingTimeSlot.SlotType.RETURN,
-            weekday=1,
-            start_time=time(14, 0),
-            end_time=time(16, 0),
-        )
-
-        # Next Monday and Tuesday
-        today = timezone.now().date()
-        days_until_monday = (7 - today.weekday()) % 7 or 7
-        self.pickup_date = today + datetime.timedelta(days=days_until_monday)
-        self.return_date = self.pickup_date + datetime.timedelta(days=1)
-
-    def test_booking_group_is_confirmed_immediately(self):
-        """Item booking groups are confirmed without manager approval."""
-
-        booking_group = self.create_item_booking_group(
-            user=self.user,
-            organization=self.organization,
-            pickup_date=self.pickup_date,
-            return_date=self.return_date,
-            items=[{"resource_id": self.resource.pk, "quantity": 1}],
-        )
-
-        assert booking_group.status == BookingStatus.CONFIRMED
-
-    def test_individual_bookings_are_confirmed_immediately(self):
-        """Each booking within the group is confirmed without manager approval."""
-        booking_group = self.create_item_booking_group(
-            user=self.user,
-            organization=self.organization,
-            pickup_date=self.pickup_date,
-            return_date=self.return_date,
-            items=[{"resource_id": self.resource.pk, "quantity": 2}],
-        )
-
-        bookings = booking_group.bookings_of_bookinggroup.all()
-        assert bookings.count() == 1
-        assert bookings.first().status == BookingStatus.CONFIRMED
-
-    def test_no_booking_permission_raises(self):
-        """Users without booking permission cannot create item bookings."""
-        from django.core.exceptions import PermissionDenied
-
-        other_user = UserFactory()
-        with pytest.raises(PermissionDenied):
-            self.create_item_booking_group(
-                user=other_user,
-                organization=self.organization,
-                pickup_date=self.pickup_date,
-                return_date=self.return_date,
-                items=[{"resource_id": self.resource.pk, "quantity": 1}],
-            )
-
-    def test_manager_can_book_for_any_organization(self):
-        """Managers can create item bookings for organizations they don't belong to."""
-        from re_sharing.providers.tests.factories import ManagerFactory
-
-        manager_user = UserFactory()
-        ManagerFactory(user=manager_user)
-        # manager_user has NO BookingPermission for self.organization
-
-        booking_group = self.create_item_booking_group(
-            user=manager_user,
-            organization=self.organization,
-            pickup_date=self.pickup_date,
-            return_date=self.return_date,
-            items=[{"resource_id": self.resource.pk, "quantity": 1}],
-        )
-
-        assert booking_group.status == BookingStatus.CONFIRMED
-
-    def test_regular_user_cannot_book_private_item(self):
-        """Regular users cannot book private lendable items."""
-        from django.core.exceptions import ValidationError
-
-        from re_sharing.resources.models import Resource
-
-        private_resource = ResourceFactory(
-            type=Resource.ResourceTypeChoices.LENDABLE_ITEM,
-            quantity_available=5,
-            is_private=True,
-        )
-        self.compensation.resource.add(private_resource)
-
-        regular_user = UserFactory()
-        BookingPermissionFactory(
-            user=regular_user,
-            organization=self.organization,
-            status=BookingPermission.Status.CONFIRMED,
-        )
-
-        with pytest.raises(ValidationError):
-            self.create_item_booking_group(
-                user=regular_user,
-                organization=self.organization,
-                pickup_date=self.pickup_date,
-                return_date=self.return_date,
-                items=[{"resource_id": private_resource.pk, "quantity": 1}],
-            )
-
-    def test_manager_can_book_private_item(self):
-        """Managers can book private lendable items."""
-        from re_sharing.providers.tests.factories import ManagerFactory
-        from re_sharing.resources.models import Resource
-
-        private_resource = ResourceFactory(
-            type=Resource.ResourceTypeChoices.LENDABLE_ITEM,
-            quantity_available=5,
-            is_private=True,
-        )
-        self.compensation.resource.add(private_resource)
-
-        manager_user = UserFactory()
-        ManagerFactory(user=manager_user)
-        BookingPermissionFactory(
-            user=manager_user,
-            organization=self.organization,
-            status=BookingPermission.Status.CONFIRMED,
-        )
-
-        booking_group = self.create_item_booking_group(
-            user=manager_user,
-            organization=self.organization,
-            pickup_date=self.pickup_date,
-            return_date=self.return_date,
-            items=[{"resource_id": private_resource.pk, "quantity": 1}],
-        )
-        assert booking_group.status == BookingStatus.CONFIRMED
-
-
-class TestOrganizationCanBookItems(TestCase):
-    """Tests for organization_can_book_items eligibility check."""
-
-    def setUp(self):
-        from re_sharing.bookings.services_item_bookings import (
-            ITEM_BOOKING_ELIGIBLE_GROUP_IDS,
-        )
-
-        self.eligible_ids = ITEM_BOOKING_ELIGIBLE_GROUP_IDS
-
-    def test_organization_in_any_eligible_group_can_book(self):
-        from re_sharing.bookings.services_item_bookings import (
-            organization_can_book_items,
-        )
-
-        for eligible_id in self.eligible_ids:
-            with self.subTest(eligible_id=eligible_id):
-                organization = OrganizationFactory()
-                group = OrganizationGroupFactory(pk=eligible_id)
-                organization.organization_groups.add(group)
-
-                assert organization_can_book_items(organization) is True
-
-    def test_organization_without_eligible_group_cannot_book(self):
-        from re_sharing.bookings.services_item_bookings import (
-            organization_can_book_items,
-        )
-
-        organization = OrganizationFactory()
-        other_pk = max(self.eligible_ids) + 100
-        group = OrganizationGroupFactory(pk=other_pk)
-        organization.organization_groups.add(group)
-
-        assert organization_can_book_items(organization) is False
 
 
 class TestBuildInvoicePayload(TestCase):

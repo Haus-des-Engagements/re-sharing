@@ -4082,3 +4082,120 @@ msgstr "ohne SEPA-Lastschriftmandat"
 
 msgid "with and without SEPA mandate"
 msgstr "mit und ohne SEPA-Lastschriftmandat"
+
+msgid "Lending"
+msgstr "Materialverleih"
+
+msgid "Number of items in stock."
+msgstr "Anzahl der vorhandenen Exemplare."
+
+msgid "Price per calendar day. Leave empty if the item is free."
+msgstr "Preis pro Kalendertag. Leer lassen, wenn der Gegenstand kostenlos ist."
+
+msgid "Managers only"
+msgstr "Nur für Manager*innen"
+
+msgid "Only managers see this item and can lend it out."
+msgstr "Nur Manager*innen sehen diesen Gegenstand und können ihn verleihen."
+
+msgid "Item image"
+msgstr "Bild des Gegenstands"
+
+msgid "Item images"
+msgstr "Bilder der Gegenstände"
+
+msgid "Pickup from"
+msgstr "Abholung ab"
+
+msgid "Start of the pickup slot on the pickup day."
+msgstr "Beginn des Abhol-Zeitfensters am Abholtag."
+
+msgid "Return until"
+msgstr "Rückgabe bis"
+
+msgid "End of the return slot on the return day."
+msgstr "Ende des Rückgabe-Zeitfensters am Rückgabetag."
+
+msgid "Loan"
+msgstr "Materialausleihe"
+
+msgid "Loans"
+msgstr "Materialausleihen"
+
+msgid "Daily price of the item when it was borrowed."
+msgstr "Preis pro Tag des Gegenstands zum Zeitpunkt der Ausleihe."
+
+msgid "Cancelled at"
+msgstr "Storniert am"
+
+msgid "Loan line"
+msgstr "Ausleihposition"
+
+msgid "Loan lines"
+msgstr "Ausleihpositionen"
+
+msgid "First day of the closure. Leave empty for no beginning."
+msgstr "Erster Tag der Schließzeit. Leer lassen für keinen Beginn."
+
+msgid "Last day of the closure. Leave empty for no end."
+msgstr "Letzter Tag der Schließzeit. Leer lassen für kein Ende."
+
+msgid "Lending closure"
+msgstr "Schließzeit des Materialverleihs"
+
+msgid "Lending closures"
+msgstr "Schließzeiten des Materialverleihs"
+
+msgid "This booking cannot be confirmed"
+msgstr "Die Buchung kann nicht bestätigt werden."
+
+msgid "Item created."
+msgstr "Gegenstand angelegt."
+
+msgid "Item updated."
+msgstr "Gegenstand aktualisiert."
+
+msgid "Can borrow equipment"
+msgstr "Kann Material ausleihen"
+
+msgid "Organizations in this group can borrow lendable items."
+msgstr "Organisationen dieser Gruppe können Material ausleihen."
+
+msgid "Lending report"
+msgstr "Bericht Materialverleih"
+
+msgid "Show all equipment loans"
+msgstr "Alle Materialausleihen anzeigen"
+
+msgid "Pages"
+msgstr "Seiten"
+
+msgid "Manage Items"
+msgstr "Material verwalten"
+
+msgid "Edit item"
+msgstr "Gegenstand bearbeiten"
+
+msgid "New Item"
+msgstr "Neuer Gegenstand"
+
+msgid "No items yet."
+msgstr "Noch keine Gegenstände."
+
+#, python-format
+msgid "%(count)s items were lent for %(amount)s € in %(year)s."
+msgstr "%(year)s wurden %(count)s Positionen für insgesamt %(amount)s € verliehen."
+
+#, python-format
+msgid "Until today, %(count)s of them for %(amount)s € have been picked up."
+msgstr "Davon wurden bisher %(count)s für %(amount)s € abgeholt."
+
+#, python-format
+msgid "%(count)s equipment bookings amounting to %(amount)s € have not been invoiced yet."
+msgstr "%(count)s Materialausleihen in Höhe von insgesamt %(amount)s € wurden noch nicht in Rechnung gestellt."
+
+msgid "Number of lent items"
+msgstr "Anzahl der verliehenen Positionen"
+
+msgid "Amount not yet invoiced"
+msgstr "Noch nicht in Rechnung gestellter Betrag"

@@ -5,7 +5,8 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from re_sharing.bookings.models import Booking
-from re_sharing.bookings.models import BookingGroup
+from re_sharing.lending.models import Loan
+from re_sharing.lending.selectors import get_dashboard_loans
 from re_sharing.organizations.models import BookingPermission
 from re_sharing.organizations.models import OrganizationGroup
 from re_sharing.organizations.selectors import get_free_bookings_allowance
@@ -19,7 +20,7 @@ from re_sharing.utils.models import BookingStatus
 
 def get_users_bookings_and_permissions(
     *, user: User
-) -> tuple[QuerySet[Booking], QuerySet[BookingPermission], QuerySet[BookingGroup]]:
+) -> tuple[QuerySet[Booking], QuerySet[BookingPermission], QuerySet[Loan]]:
     booking_permissions = (
         BookingPermission.objects.filter(user=user)
         .select_related("organization")
@@ -42,16 +43,7 @@ def get_users_bookings_and_permissions(
         .filter(is_item_booking=False)
         .order_by("timespan")[:5]
     )
-    # Get equipment loans (BookingGroups)
-    equipment_loans = (
-        BookingGroup.objects.filter(organization__in=organizations)
-        .filter(status__in=[BookingStatus.PENDING, BookingStatus.CONFIRMED])
-        .prefetch_related(
-            "bookings_of_bookinggroup", "bookings_of_bookinggroup__resource"
-        )
-        .order_by("-created")[:5]
-    )
-    return bookings, booking_permissions, equipment_loans
+    return bookings, booking_permissions, get_dashboard_loans(user=user)
 
 
 def get_free_bookings_overview(*, user: User) -> dict[int, list[dict]]:

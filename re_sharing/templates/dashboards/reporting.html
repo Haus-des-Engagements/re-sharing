@@ -14,7 +14,14 @@
     </nav>
   </div>
   <div class="row mt-4 mb-3">
-    <h1>{% trans "Report" %}</h1>
+    <h1>
+      {% trans "Report" %}
+      {% if lending_enabled %}
+        <a class="btn btn-outline-primary"
+           href="{% url 'lending:show-report' %}"
+           role="button">{% trans "Lending report" %}</a>
+      {% endif %}
+    </h1>
     <div class="col-md-6 d-flex align-items-end gap-3">
       <div>
         <label for="year-select" class="form-label">{% trans "Year" %}</label>

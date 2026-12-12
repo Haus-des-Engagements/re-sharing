@@ -1,0 +1,67 @@
+{% load i18n %}
+
+{# The lines of a loan. `cancel_line_url_name` names the route that cancels a line. #}
+<div class="card mb-4">
+  <div class="card-header">
+    <h5 class="mb-0">{% trans "Booked Items" %}</h5>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr>
+          <th>{% trans "Item" %}</th>
+          <th class="text-center">{% trans "Quantity" %}</th>
+          <th class="text-end">{% trans "Daily Rate" %}</th>
+          <th>{% trans "Status" %}</th>
+          <th class="text-end">{% trans "Amount" %}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for line in lines %}
+          <tr>
+            <td>{{ line.item.name }}</td>
+            <td class="text-center">{{ line.quantity }}</td>
+            <td class="text-end">
+              {% if line.daily_rate %}
+                {{ line.daily_rate|floatformat:2 }} €
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge text-bg-status-{{ line.status }}">{{ line.get_status_display }}</span>
+            </td>
+            <td class="text-end">
+              {% if line.total_amount %}
+                {{ line.total_amount|floatformat:2 }} €
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td class="text-end">
+              {% if line.is_cancelable %}
+                <button class="btn btn-outline-danger btn-sm"
+                        hx-confirm="{% trans 'Are you sure you want to cancel this item?' %}"
+                        hx-post="{% url cancel_line_url_name slug=loan.slug line_id=line.pk %}"
+                        hx-swap="none">
+                  <svg width="1em" height="1em">
+                    <use href="#bi-x" />
+                  </svg>
+                  {% trans "Cancel" %}
+                </button>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot class="table-light">
+        <tr>
+          <th colspan="4" class="text-end">{% trans "Total Amount" %}:</th>
+          <th class="text-end">{{ loan.total_amount|floatformat:2 }} €</th>
+          <th></th>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>

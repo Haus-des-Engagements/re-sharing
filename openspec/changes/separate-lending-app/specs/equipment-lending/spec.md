@@ -114,7 +114,7 @@ The period of a loan SHALL run from the start of the pickup slot on the pickup d
 
 #### Scenario: Return and pickup on the same day
 
-- **WHEN** a loan ends with the return slot from 10:00 to 12:00 on a day and another period starts with the pickup slot from 14:00 to 16:00 on that day
+- **WHEN** a loan ends with the return slot from 11:30 to 12:00 on a day and another period starts with the pickup slot from 12:00 to 12:30 on that day
 - **THEN** the two periods do not overlap
 
 #### Scenario: More than available

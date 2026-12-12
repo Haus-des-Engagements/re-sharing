@@ -1972,3 +1972,120 @@ msgstr ""
 msgctxt "agreements"
 msgid "Agreement"
 msgstr "Convention"
+
+msgid "Lending"
+msgstr "Prêt de matériel"
+
+msgid "Number of items in stock."
+msgstr "Nombre d'exemplaires en stock."
+
+msgid "Price per calendar day. Leave empty if the item is free."
+msgstr "Prix par jour calendaire. Laisser vide si l'objet est gratuit."
+
+msgid "Managers only"
+msgstr "Réservé aux gestionnaires"
+
+msgid "Only managers see this item and can lend it out."
+msgstr "Seuls les gestionnaires voient cet objet et peuvent le prêter."
+
+msgid "Item image"
+msgstr "Image de l'objet"
+
+msgid "Item images"
+msgstr "Images des objets"
+
+msgid "Pickup from"
+msgstr "Retrait à partir de"
+
+msgid "Start of the pickup slot on the pickup day."
+msgstr "Début du créneau de retrait le jour du retrait."
+
+msgid "Return until"
+msgstr "Retour jusqu'à"
+
+msgid "End of the return slot on the return day."
+msgstr "Fin du créneau de retour le jour du retour."
+
+msgid "Loan"
+msgstr "Prêt de matériel"
+
+msgid "Loans"
+msgstr "Prêts de matériel"
+
+msgid "Daily price of the item when it was borrowed."
+msgstr "Prix par jour de l'objet au moment de l'emprunt."
+
+msgid "Cancelled at"
+msgstr "Annulé le"
+
+msgid "Loan line"
+msgstr "Ligne de prêt"
+
+msgid "Loan lines"
+msgstr "Lignes de prêt"
+
+msgid "First day of the closure. Leave empty for no beginning."
+msgstr "Premier jour de la fermeture. Laisser vide s'il n'y a pas de début."
+
+msgid "Last day of the closure. Leave empty for no end."
+msgstr "Dernier jour de la fermeture. Laisser vide s'il n'y a pas de fin."
+
+msgid "Lending closure"
+msgstr "Fermeture du prêt de matériel"
+
+msgid "Lending closures"
+msgstr "Fermetures du prêt de matériel"
+
+msgid "This booking cannot be confirmed"
+msgstr "Cette réservation ne peut pas être confirmée."
+
+msgid "Item created."
+msgstr "Objet créé."
+
+msgid "Item updated."
+msgstr "Objet mis à jour."
+
+msgid "Can borrow equipment"
+msgstr "Peut emprunter du matériel"
+
+msgid "Organizations in this group can borrow lendable items."
+msgstr "Les organisations de ce groupe peuvent emprunter du matériel."
+
+msgid "Lending report"
+msgstr "Rapport du prêt de matériel"
+
+msgid "Show all equipment loans"
+msgstr "Afficher tous les prêts de matériel"
+
+msgid "Pages"
+msgstr "Pages"
+
+msgid "Manage Items"
+msgstr "Gérer le matériel"
+
+msgid "Edit item"
+msgstr "Modifier l'objet"
+
+msgid "New Item"
+msgstr "Nouvel objet"
+
+msgid "No items yet."
+msgstr "Pas encore d'objets."
+
+#, python-format
+msgid "%(count)s items were lent for %(amount)s € in %(year)s."
+msgstr "En %(year)s, %(count)s lignes ont été prêtées pour un total de %(amount)s €."
+
+#, python-format
+msgid "Until today, %(count)s of them for %(amount)s € have been picked up."
+msgstr "Jusqu'à aujourd'hui, %(count)s d'entre elles ont été retirées, pour %(amount)s €."
+
+#, python-format
+msgid "%(count)s equipment bookings amounting to %(amount)s € have not been invoiced yet."
+msgstr "%(count)s prêts de matériel d'un montant total de %(amount)s € n'ont pas encore été facturés."
+
+msgid "Number of lent items"
+msgstr "Nombre de lignes prêtées"
+
+msgid "Amount not yet invoiced"
+msgstr "Montant pas encore facturé"

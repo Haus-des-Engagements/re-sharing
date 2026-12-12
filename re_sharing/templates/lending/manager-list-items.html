@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% load i18n %}
+
+{% block content %}
+  <h1 class="mt-4">
+    {% trans "Manage Items" %}
+    <a class="btn btn-outline-primary"
+       href="{% url 'lending:manager-create-item' %}"
+       role="button">
+      <svg width="1em" height="1em">
+        <use href="#bi-plus-lg" />
+      </svg>
+      {% trans "New Item" %}
+    </a>
+  </h1>
+  <div class="table-responsive mt-4">
+    <table class="table table-hover align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>{% trans "Name" %}</th>
+          <th class="text-center">{% trans "Qty" %}</th>
+          <th class="text-end">{% trans "Price/Day" %}</th>
+          <th class="text-center">{% trans "Managers only" %}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+          <tr>
+            <td>
+              <strong>{{ item.name }}</strong>
+            </td>
+            <td class="text-center">{{ item.quantity }}</td>
+            <td class="text-end">
+              {% if item.daily_rate %}
+                {{ item.daily_rate|floatformat:2 }} €
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td class="text-center">
+              {% if item.managers_only %}
+                <span class="badge bg-warning text-dark">{% trans "Yes" %}</span>
+              {% else %}
+                <span class="badge bg-success">{% trans "No" %}</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a class="btn btn-sm btn-outline-primary"
+                 href="{{ item.get_absolute_url }}">{% trans "Details" %}</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="5" class="text-center text-muted py-4">{% trans "No items yet." %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock content %}

@@ -587,8 +587,12 @@ def filter_bookings_list(  # noqa: PLR0913
         "user",
         "booking_series",
     ]
-    bookings = Booking.objects.filter(organization__in=organizations).prefetch_related(
-        *related_fields
+    bookings = (
+        Booking.objects.filter(organization__in=organizations)
+        # borrowed items are listed with the loans; they are bookings until the
+        # old lending data is removed
+        .filter(is_item_booking=False)
+        .prefetch_related(*related_fields)
     )
     if not show_past_bookings:
         bookings = bookings.filter(timespan__endswith__gte=timezone.now())

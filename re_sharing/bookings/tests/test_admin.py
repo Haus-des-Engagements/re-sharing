@@ -1,13 +1,16 @@
+from http import HTTPStatus
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
 from django.contrib.admin.sites import AdminSite
+from django.urls import reverse
 from django.utils import timezone
 
 from re_sharing.bookings.admin import BookingAdmin
 from re_sharing.bookings.admin import BookingSeriesAdmin
 from re_sharing.bookings.models import Booking
+from re_sharing.bookings.models import BookingGroup
 from re_sharing.bookings.models import BookingSeries
 from re_sharing.bookings.tests.factories import BookingFactory
 from re_sharing.bookings.tests.factories import BookingSeriesFactory
@@ -408,3 +411,21 @@ def test_save_model_syncs_pricing_of_legacy_series(limited_series_setup):
     booking.refresh_from_db()
     assert booking.compensation == limited_series_setup["free_compensation"]
     assert booking.total_amount is None
+
+
+@pytest.mark.django_db()
+def test_booking_groups_stay_readable_in_the_admin_until_their_removal(admin_client):
+    """Lending has its own app; the old groups stay listed until the cleanup."""
+    group = BookingGroup.objects.create(
+        organization=OrganizationFactory(),
+        user=UserFactory(),
+        status=BookingStatus.CONFIRMED,
+    )
+    BookingFactory(booking_group=group, is_item_booking=True, total_amount=12)
+    BookingFactory(booking_group=group, is_item_booking=True, total_amount=8)
+
+    response = admin_client.get(reverse("admin:bookings_bookinggroup_changelist"))
+
+    assert response.status_code == HTTPStatus.OK
+    assert "20.00 €" in response.content.decode()
+    assert str(group) == group.slug

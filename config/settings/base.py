@@ -105,6 +105,7 @@ LOCAL_APPS = [
     "re_sharing.providers",
     "re_sharing.agreements",
     "re_sharing.emails",
+    "re_sharing.lending",
     # Your stuff: custom apps go here
 ]
 # https://docs.djangoproject.com/en/dev/ref/settings/#installed-apps
@@ -229,6 +230,7 @@ TEMPLATES = [
                 "django.template.context_processors.tz",
                 "django.contrib.messages.context_processors.messages",
                 "re_sharing.users.context_processors.allauth_settings",
+                "re_sharing.lending.context_processors.lending",
             ],
         },
     },
@@ -377,6 +379,12 @@ REQUIRE_STAFF_MFA = env.bool("REQUIRE_STAFF_MFA", default=True)
 # Your stuff...
 # ------------------------------------------------------------------------------
 AUDITLOG_DISABLE_REMOTE_ADDR = True
+
+# LENDING
+# ------------------------------------------------------------------------------
+# Switches material lending on or off. When off, its pages answer "not found"
+# and navigation and dashboard show no lending entry.
+LENDING_ENABLED = env.bool("LENDING_ENABLED", default=True)
 
 # DJANGO TASKS
 # ------------------------------------------------------------------------------

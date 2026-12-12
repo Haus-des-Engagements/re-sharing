@@ -59,12 +59,13 @@ The name deviates from the convention "plural of the main model" (ADR 0008). The
 
 ```
 Item                         Loan                            LoanLine
-  uuid, name, slug             uuid, slug                      loan  -> Loan (cascade)
-  description (HTML)           organization (protect)          item  -> Item (protect)
-  quantity                     user (protect)                  quantity
-  daily_rate (null = free)     status                          daily_rate (as booked)
-  managers_only                pickup_from, return_until       total_amount
-                               invoice_number                  cancelled_at (null = active)
+  uuid, name, slug             uuid, slug                      uuid
+  description (HTML)           organization (protect)          loan  -> Loan (cascade)
+  quantity                     user (protect)                  item  -> Item (protect)
+  daily_rate (null = free)     status                          quantity
+  managers_only                pickup_from, return_until       daily_rate (as booked)
+                               invoice_number                  total_amount
+                                                               cancelled_at (null = active)
 ItemImage
   item, image, description   LendingTimeSlot (as today)      LendingClosure
                                slot_type, weekday,             start_date, end_date (optional)
@@ -80,6 +81,7 @@ organizations.OrganizationGroup
 - **`LoanLine.daily_rate` and `total_amount` are stored**, so a later price change does not alter existing loans and the follow-up change can let managers overwrite an amount. The total of a loan is the sum of its active lines.
 - **`Loan.invoice_number`** exists although invoicing is a later change: item bookings may carry invoice numbers typed in the admin, and the report shows what is not invoiced.
 - `Loan` and `LoanLine` are registered with the audit log.
+- **Item, loan and line carry a unique uuid.** The conversion copies it from the resource, the booking group and the booking. That is how it recognises what is already converted, without lending pointing at a booking.
 
 ### 3. Price on the item
 
@@ -148,26 +150,27 @@ A loan keeps the slug of its booking group. The old GET routes under `/bookings/
 | `BookingGroup`: uuid, slug, organization, user, status, created, updated | `Loan`: same |
 | timespan of its bookings | `pickup_from`, `return_until` (earliest start, latest end) |
 | item `Booking`: resource, quantity, `total_amount`, created, updated | `LoanLine`: item, quantity, `total_amount` (0 if empty) |
-| its compensation's daily rate | `LoanLine.daily_rate` |
+| its compensation's daily rate | `LoanLine.daily_rate` if it explains the amount (rate × quantity × days), otherwise empty |
 | its status cancelled or unavailable | `cancelled_at` (time of the last update) |
 | invoice numbers of the bookings of a group | `Loan.invoice_number`, distinct values joined |
 | item booking without group | a loan of its own with the booking's uuid |
 | `LendingTimeSlot` | copied |
-| restriction with at least one lendable item | `LendingClosure`; the restriction keeps its rooms |
+| restriction with at least one lendable item | `LendingClosure`; the restriction keeps its rooms. Its exempt groups and times are dropped; the item code never read them |
 | group ids 1 and 4 in the code | `can_borrow_equipment` set on these groups, where they exist |
 | title, attendees, activity, access code, compensation, `uses_free_booking`, series, import id, invoice address | dropped: placeholders |
+| location of a lendable resource | dropped: not shown for items, and all items share one |
 | messages on item bookings | not carried over, see open questions |
 | audit log entries of item bookings and groups | stay in the log under the old ids |
 
-An item booking is a booking with `is_item_booking` or on a lendable resource. A booking with the flag on a room is not converted; the report of decision 11 lists it.
+An item booking is a booking with `is_item_booking` or on a lendable resource. A booking with the flag on a room stops the conversion, because it has no item to refer to; the check of decision 11 finds none on production. A booking group without item bookings has no period and is not converted.
 
 After the cleanup, a compensation is deleted when it has a daily rate, no hourly rate and no booking, series or resource refers to it any more. All others stay and lose the column; the check constraint on the free bookings flag is rewritten without it.
 
 ### 11. Report first, convert, then clean up
 
-1. **Report.** A read-only command in `bookings` prints what the conversion will meet: counts of groups, item bookings and items, items with several different daily rates, item bookings with messages, invoice numbers or a filled invoice address, bookings where flag and resource type disagree, series on lendable items, lines of one group with different timespans or organizations. It ships before anything else and is deleted with the cleanup.
-2. **Conversion** (first deployment). One function, written against historical models, converts everything of decision 10. It skips what is already converted (matched by uuid), so it can run again. After it ran it compares the number of lines and the sum of amounts with the old tables and fails the migration when they differ.
-3. **Cleanup** (second deployment). Runs the conversion once more for anything created in between, refuses to continue if an item booking has no line, then deletes the old rows and drops the fields. Data changes and schema changes are separate migrations: Postgres refuses to alter a table with pending deferred foreign key checks from the same transaction.
+1. **Check on a copy of production.** The queries in `production-check.sql` count what the conversion will meet: groups, item bookings and items, items with several different daily rates, item bookings with messages, invoice numbers or a filled invoice address, bookings where flag and resource type disagree, series on lendable items, lines of one group with different timespans or organizations. They are run on a restored dump, and the conversion itself is run on that copy before each deployment. A command for production was planned first and dropped: the dump answers the same questions without a deployment of its own.
+2. **Conversion** (first deployment). `lending/conversion.py`, written against historical models and called by the migration, converts everything of decision 10. It skips what is already converted (matched by uuid; time slots and closures by their content) and never changes an existing item, loan or line, so it can run again after lending has been used. After it ran it checks that every item booking has a line and that the lines it made amount to the sum of their bookings; otherwise the migration fails and nothing is kept. `production-compare.sql` then compares old and new tables field by field, on the copy and on production.
+3. **Cleanup** (second deployment). Converts items, loans and lines once more for anything created in between, but not the configuration: slots, closures and eligible groups may have been changed on purpose since. It refuses to continue if an item booking has no line, then deletes the old rows and drops the fields. Data changes and schema changes are separate migrations: Postgres refuses to alter a table with pending deferred foreign key checks from the same transaction.
 
 *Alternative:* one deployment that converts and deletes at once is less work, but a conversion mistake is then only fixable from a backup. With two steps the old rows stay until the new ones have been looked at.
 
@@ -181,9 +184,10 @@ After the cleanup, a compensation is deleted when it has a daily rate, no hourly
 
 ## Risks / Trade-offs
 
-- [The conversion loses or distorts data] → report first; counts and sums compared inside the migration; old rows kept until the second deployment; database backup before each.
+- [The conversion loses or distorts data] → checked and rehearsed on a copy of production; counts and sums compared inside the migration; old rows kept until the second deployment; database backup before each.
 - [Between the two deployments the old item bookings are stale copies] → the first deployment hides them from the user's bookings list; the remaining places (home statistics, custom email counts, old report type) show the same figures as today. The second deployment follows within days.
-- [The overlap constraint cannot be created because a flagged booking on a room overlaps another one] → the report lists such bookings; they are fixed by hand before the cleanup.
+- [Between the two deployments the old configuration is still editable but no longer read] → the admin of the old time slots goes with the first deployment. Lendable resources stay listed in resource management until the cleanup; a change made there no longer reaches lending, a new one is converted by the cleanup.
+- [The overlap constraint cannot be created because a flagged booking on a room overlaps another one] → the check finds none on production; the cleanup stops if one appears.
 - [After a rollback of the first deployment, loans made in the meantime exist only in the new tables] → fix forward instead of rolling back; the conversion and the old data stay available to compare.
 - [Duplicated code for lists, confirm and cancel] → accepted. Only what both sides really share stays shared: organizations, permissions, managers, the accounting client later.
 - [A deployment forgets to mark eligible groups] → the conversion marks the groups named in today's code; without a marked group lending is closed, not open to everyone.
@@ -191,7 +195,7 @@ After the cleanup, a compensation is deleted when it has a daily rate, no hourly
 
 ## Migration Plan
 
-1. Ship the report command, run it on production, resolve what it lists.
+1. Run `production-check.sql` and the conversion on a fresh copy of production.
 2. Backup. First deployment: `lending` with models, conversion, pages, redirects, navigation and dashboard. The old item pages are gone; the old tables are untouched.
 3. Compare loans, lines and totals with the old data on production. Use lending for some days.
 4. Backup. Second deployment: cleanup migrations and removal of the item code in `bookings`, `resources`, `providers`.
@@ -199,6 +203,24 @@ After the cleanup, a compensation is deleted when it has a daily rate, no hourly
 
 Rollback of step 2: redeploy the previous version; the new tables stay unused. Rollback of step 4: restore the backup.
 
+## Production data
+
+Checked on a copy of production of 2026-12-08:
+
+- 137 booking groups (127 confirmed, 10 cancelled) with 334 item bookings, 29 lendable resources with 72 images, 4 time slots. Slugs and uuids of the groups are unique.
+- Every item booking has the flag, a lendable resource and a group. No booking has the flag on a room, no series is on a lendable resource, and the bookings of a group never differ in timespan, organization or user.
+- Every item has exactly one compensation, with a daily rate and without organization groups. The four compensations with a daily rate have no hourly rate and are used by items only, so the cleanup deletes them.
+- No item booking has an invoice number, an invoice address, a free booking or an empty amount. The amounts sum to 2716.25 €.
+- 266 amounts equal rate × quantity × days with both days counted. The other 68 were all created until March 2026 under earlier prices; they are kept as stored, without a daily rate on the line.
+- One restriction covers all items and no room (a closure of two weeks). It has two exempt groups, which the item code ignores.
+- Return slots end when the pickup slot of the same day starts (12:00 and 15:00). A period that ends at 12:00 and one that starts at 12:00 must not count as overlapping.
+- The organization groups 1 and 4 exist. 3 of the 43 borrowing organizations are in neither; their loans were made by managers.
+- 16 confirmed item bookings lie in periods where more is lent than the stock of today. The conversion copies loans without checking availability.
+- 116 rows link managers to lendable resources. They go with the resources.
+- 3 messages exist on item bookings, written by borrowers on 2 loans.
+
+The conversion was run on a copy of this dump: 29 items with 72 images, 137 loans (127 confirmed, 10 cancelled), 334 lines of which 266 carry a daily rate, 4 time slots, 1 closure, groups 1 and 4 marked. Old and new amounts are 2716.25 € in total and 1817.25 € without cancelled lines. `production-compare.sql` found no item, image, loan or line that differs from its source, and a second run changed nothing.
+
 ## Open Questions
 
-- Do item bookings on production have messages? They can be written on the room booking page of an item line. Loans have no messages yet, so the cleanup would delete them. The report prints them in full; if there are any, they are kept as a file or the comment feature of the follow-up change is done before the cleanup.
+- The 3 messages on item bookings have no place yet: loans have no messages, and the cleanup deletes item bookings with their messages. To decide before the cleanup: build the comments of the follow-up change first and carry them over, or keep them as a file.

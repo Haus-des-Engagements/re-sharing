@@ -15,6 +15,7 @@ from django.utils import timezone
 from re_sharing.bookings.models import Booking
 from re_sharing.dashboards.services import get_free_bookings_overview
 from re_sharing.dashboards.services import get_users_bookings_and_permissions
+from re_sharing.lending.selectors import user_can_see_lending
 from re_sharing.organizations.models import Organization
 from re_sharing.resources.models import Compensation
 from re_sharing.resources.models import Resource
@@ -44,6 +45,7 @@ def users_bookings_and_permissions_dashboard_view(request: HttpRequest) -> HttpR
             "bookings": bookings,
             "booking_permissions": booking_permissions,
             "equipment_loans": equipment_loans,
+            "show_equipment_loans": user_can_see_lending(request.user),
             "user": request.user,
         },
     )

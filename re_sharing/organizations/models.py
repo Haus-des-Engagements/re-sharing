@@ -79,6 +79,11 @@ class OrganizationGroup(TimeStampedModel):
         blank=True,
     )
     default_group = BooleanField(_("Group activated by default"), default=False)
+    can_borrow_equipment = BooleanField(
+        _("Can borrow equipment"),
+        default=False,
+        help_text=_("Organizations in this group can borrow lendable items."),
+    )
     free_bookings_per_year = PositiveIntegerField(
         _("Free bookings per year"),
         null=True,

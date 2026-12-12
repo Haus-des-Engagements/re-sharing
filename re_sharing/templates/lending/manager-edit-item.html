@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% load i18n %}
+{% load crispy_forms_tags %}
+
+{% block css %}
+  {{ block.super }}
+  {{ form.media.css }}
+{% endblock css %}
+{% block content %}
+  <nav class="breadcrumb-nav my-3" aria-label="breadcrumb">
+    <ol class="breadcrumb rounded-3">
+      <li class="breadcrumb-item">
+        <a href="{% url 'lending:manager-list-items' %}">{% trans "Manage Items" %}</a>
+      </li>
+      {% if item %}
+        <li class="breadcrumb-item">
+          <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">{% trans "Edit item" %}</li>
+      {% else %}
+        <li class="breadcrumb-item active" aria-current="page">{% trans "New Item" %}</li>
+      {% endif %}
+    </ol>
+  </nav>
+  <h1 class="mt-2">
+    {% if item %}
+      {% trans "Edit item" %}: {{ item.name }}
+    {% else %}
+      {% trans "New Item" %}
+    {% endif %}
+  </h1>
+  <div class="row mt-4">
+    <div class="col-md-8">{% crispy form %}</div>
+  </div>
+{% endblock content %}
+{% block javascript %}
+  {{ block.super }}
+  {{ form.media.js }}
+{% endblock javascript %}

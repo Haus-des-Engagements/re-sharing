@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% load i18n %}
+
+{% block content %}
+  <div class="my-3">
+    <nav class="breadcrumb-nav" aria-label="breadcrumb">
+      <ol class="breadcrumb rounded-3">
+        <li class="breadcrumb-item">
+          <a href="{% url 'dashboards:users_bookings_and_permissions' %}">{% trans "My Dashboard" %}</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">{% trans "My equipment loans" %}</li>
+      </ol>
+    </nav>
+  </div>
+  <h1 class="mt-4">
+    {% trans "My equipment loans" %}
+    <a class="btn btn-outline-primary"
+       href="{% url 'lending:create-loan' %}"
+       role="button">
+      <svg width="1em" height="1em">
+        <use href="#bi-plus-lg" />
+      </svg>
+      {% trans "Borrow Equipment" %}
+    </a>
+  </h1>
+  <div class="table-responsive mt-4">
+    <table class="table table-hover align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>{% trans "Period" %}</th>
+          <th>{% trans "Items" %}</th>
+          <th>{% trans "Organization" %}</th>
+          <th>{% trans "Status" %}</th>
+          <th class="text-end">{% trans "Amount" %}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for loan in loans %}
+          <tr>
+            <td>{{ loan.pickup_from|date:"d.m." }}–{{ loan.return_until|date:"d.m.Y" }}</td>
+            <td class="text-break">{{ loan.get_items_summary }}</td>
+            <td>{{ loan.organization.name }}</td>
+            <td>
+              <span class="badge text-bg-status-{{ loan.status }}">{{ loan.get_status_display }}</span>
+            </td>
+            <td class="text-end">{{ loan.total_amount|floatformat:2 }} €</td>
+            <td class="text-end">
+              <a class="btn btn-sm btn-outline-primary"
+                 href="{{ loan.get_absolute_url }}">{% trans "Details" %}</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="text-center text-muted py-4">{% trans "No equipment bookings found." %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if loans.paginator.num_pages > 1 %}
+    <nav aria-label="{% trans 'Pages' %}">
+      <ul class="pagination">
+        {% if loans.has_previous %}
+          <li class="page-item">
+            <a class="page-link" href="?page=1">{% trans "First" %}</a>
+          </li>
+          <li class="page-item">
+            <a class="page-link" href="?page={{ loans.previous_page_number }}">{% trans "Previous" %}</a>
+          </li>
+        {% endif %}
+        <li class="page-item active">
+          <a class="page-link" href="#">{% trans "Page" %} {{ loans.number }} {% trans "of" %} {{ loans.paginator.num_pages }}</a>
+        </li>
+        {% if loans.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ loans.next_page_number }}">{% trans "Next" %}</a>
+          </li>
+          <li class="page-item">
+            <a class="page-link" href="?page={{ loans.paginator.num_pages }}">{% trans "Last" %}</a>
+          </li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+{% endblock content %}

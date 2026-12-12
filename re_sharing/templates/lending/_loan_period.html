@@ -1,0 +1,21 @@
+{% load i18n %}
+
+<div class="card bg-light mb-4">
+  <div class="card-body">
+    <h5 class="card-title">{% trans "Pickup & Return" %}</h5>
+    <p>
+      <strong>{% trans "Pickup" %}:</strong>
+      <br />
+      {{ loan.pickup_from|date:"l, d.m.Y" }}
+      <br />
+      {{ loan.pickup_from|time:"H:i" }}
+    </p>
+    <p class="mb-0">
+      <strong>{% trans "Return" %}:</strong>
+      <br />
+      {{ loan.return_until|date:"l, d.m.Y" }}
+      <br />
+      {{ loan.return_until|time:"H:i" }}
+    </p>
+  </div>
+</div>

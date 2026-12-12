@@ -233,7 +233,8 @@ class BookingSeries(TimeStampedModel):
 
 
 class BookingGroup(TimeStampedModel):
-    """Groups bookings of lendable items that were booked together."""
+    """Bookings of lendable items that were booked together. Lending has moved
+    to the lending app; the rows stay until they are removed after the conversion."""
 
     uuid = UUIDField(default=uuid.uuid4, editable=False)
     slug = AutoSlugField(populate_from="uuid", editable=False)
@@ -261,9 +262,6 @@ class BookingGroup(TimeStampedModel):
     def __str__(self):
         return str(self.slug)
 
-    def get_absolute_url(self):
-        return reverse("bookings:show-booking-group", kwargs={"slug": self.slug})
-
     @property
     def total_amount(self):
         """Calculate total amount from all child bookings."""
@@ -273,42 +271,6 @@ class BookingGroup(TimeStampedModel):
             self.bookings_of_bookinggroup.aggregate(total=Sum("total_amount"))["total"]
             or 0
         )
-
-    def get_pickup_date(self):
-        """Get the pickup date from the first booking."""
-        first_booking = self.bookings_of_bookinggroup.first()
-        return first_booking.start_date if first_booking else None
-
-    def get_return_date(self):
-        """Get the return date from the first booking."""
-        first_booking = self.bookings_of_bookinggroup.first()
-        return first_booking.end_date if first_booking else None
-
-    def get_items_summary(self):
-        """Return a summary string of items, e.g., '2 Projectors, 1 Laptop'."""
-        items = [
-            f"{booking.quantity} {booking.resource.name}"
-            for booking in self.bookings_of_bookinggroup.all()
-        ]
-        return ", ".join(items)
-
-    def is_cancelable(self):
-        """Check if any booking in the group is cancelable."""
-        return any(
-            booking.is_cancelable() for booking in self.bookings_of_bookinggroup.all()
-        )
-
-    def confirm_all_bookings(self):
-        """Confirm all bookings in the group."""
-        self.status = BookingStatus.CONFIRMED
-        self.save()
-        self.bookings_of_bookinggroup.update(status=BookingStatus.CONFIRMED)
-
-    def cancel_all_bookings(self):
-        """Cancel all bookings in the group."""
-        self.status = BookingStatus.CANCELLED
-        self.save()
-        self.bookings_of_bookinggroup.update(status=BookingStatus.CANCELLED)
 
 
 def _generate_booking_access_code() -> str:

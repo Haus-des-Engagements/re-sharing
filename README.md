@@ -31,6 +31,7 @@ The project is organized into several Django apps:
 - **resources**: Resource definition, restrictions, and compensation models
 - **organizations**: Organization management, permissions, and communication
 - **bookings**: Booking management, scheduling, and messaging
+- **lending**: Material lending with items, loans, pickup and return slots
 
 ## Installation and Setup
 
@@ -116,6 +117,20 @@ Run the cleanup once a day, for example from cron:
 ```bash
 30 3 * * * python manage.py delete_old_email_logs
 ```
+
+#### Material lending
+
+Organizations borrow items (projectors, tables, ...) for some days. Lending is an app of its own (`re_sharing/lending`, see ADR 0030) and can be switched off for a deployment that only shares rooms.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LENDING_ENABLED` | `True` | Set to `False` to hide lending from the navigation and the dashboard and to make its pages answer "not found". The tables and the admin stay. |
+
+What lending needs is maintained in the admin and by managers:
+
+- **Who may borrow:** the box "Can borrow equipment" of an organization group. Without a marked group only managers can lend.
+- **When:** "Lending time slots" (one pickup and one return slot per weekday) and "Lending closures" (days without pickup and return).
+- **What:** managers maintain the items with stock, price per day and images under Management → Lendable Items.
 
 ## Basic Commands
 
@@ -358,6 +373,16 @@ Run these once a day, for example from cron:
 4. Enter existing members and coworkers as active agreements, each with its paper mandate reference, signed contract and signing date: managers use "New agreement" under Manage agreements (status "Active", which adds the kind's group if missing), staff can also use the admin (which changes no groups). Neither creates collections for periods due before the agreement was entered, entrance codes or emails.
 5. The first yearly member run follows in the next collection cycle, monthly runs from the following month. Check the first returned debit against the matching in the nightly command.
 6. Rollback: remove the scheduled commands. The tables stay; registration and bookings are unaffected.
+
+### Rolling out the lending app
+
+Lending moves out of the bookings in two deployments (see `openspec/changes/separate-lending-app`).
+
+1. Restore a fresh dump into a database of its own, run `production-check.sql` on it, run the migrations and then `production-compare.sql`. Every "expect 0" must be 0 and old and new counts and amounts must be equal.
+2. Backup, then the first deployment. Its migrations copy lendable resources, booking groups, item bookings, time slots and closures into the lending tables and mark the organization groups that could borrow so far. Run `production-compare.sql` on production.
+3. What changes for users: lending lives under `/lending/` (old links redirect), loans are listed under "My equipment loans" instead of the bookings list, and every user of an organization that may borrow sees them on the dashboard. Managers find the items under Management → Lendable Items instead of the resources; a change to a lendable resource no longer reaches lending.
+4. Backup, then the second deployment with the cleanup. It removes the old rows and fields. The number of bookings on the home page drops, because borrowed items are no longer counted.
+5. Rollback of the first deployment: redeploy the previous version; the new tables stay unused. Rollback of the second: restore the backup.
 
 ### Sentry
 

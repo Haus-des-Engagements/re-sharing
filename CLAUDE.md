@@ -51,6 +51,7 @@ This file contains specific development guidelines and rules for working with th
 - `resources/` - Resource and location management
 - `users/` - User management and authentication
 - `providers/` - Manager and provider functionality
+- `lending/` - Material lending (items, loans); builds on users, organizations and providers, never on bookings or resources
 
 ### Key Models and Relationships
 - User ↔ Organization (via BookingPermission)
