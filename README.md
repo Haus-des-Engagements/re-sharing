@@ -130,6 +130,7 @@ What lending needs is maintained in the admin and by managers:
 
 - **Who may borrow:** the box "Can borrow equipment" of an organization group. Without a marked group only managers can lend.
 - **When:** "Lending time slots" (one pickup and one return slot per weekday) and "Lending closures" (days without pickup and return).
+- **Pausing:** while a "Lending pause" is active, the borrow page shows its message above the items and nobody, managers included, can request a loan. Existing loans are not affected.
 - **What:** managers maintain the items with stock, price per day and images under Management → Lendable Items.
 
 ## Basic Commands

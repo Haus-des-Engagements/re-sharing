@@ -2036,6 +2036,31 @@ msgstr "Fermeture du prêt de matériel"
 msgid "Lending closures"
 msgstr "Fermetures du prêt de matériel"
 
+msgid "Shown at the top of the borrow page while the pause is active."
+msgstr "Affiché en haut de la page d'emprunt tant que la pause est active."
+
+msgid ""
+"While a pause is active, the items are listed but nothing can be borrowed. "
+"Existing loans are not affected."
+msgstr ""
+"Tant qu'une pause est active, le matériel est affiché mais rien ne peut être "
+"emprunté. Les prêts existants ne sont pas concernés."
+
+msgid "Lending pause"
+msgstr "Pause du prêt de matériel"
+
+msgid "Lending pauses"
+msgstr "Pauses du prêt de matériel"
+
+msgid "Lending is paused"
+msgstr "Le prêt de matériel est en pause"
+
+msgid ""
+"You can look at the equipment, but it cannot be borrowed at the moment."
+msgstr ""
+"Vous pouvez consulter le matériel, mais il ne peut pas être emprunté pour le "
+"moment."
+
 msgid "This booking cannot be confirmed"
 msgstr "Cette réservation ne peut pas être confirmée."
 

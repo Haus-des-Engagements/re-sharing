@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from re_sharing.lending.models import Item
 from re_sharing.lending.models import LendingClosure
+from re_sharing.lending.models import LendingPause
 from re_sharing.lending.models import LendingTimeSlot
 from re_sharing.lending.models import Loan
 from re_sharing.lending.models import LoanLine
@@ -56,6 +57,14 @@ def user_can_see_lending(user) -> bool:
         .filter(organization_groups__can_borrow_equipment=True)
         .exists()
     )
+
+
+# ---- pause ------------------------------------------------------------------
+
+
+def get_active_pauses() -> QuerySet[LendingPause]:
+    """Lending is paused while there is at least one of them."""
+    return LendingPause.objects.filter(is_active=True)
 
 
 # ---- items ------------------------------------------------------------------

@@ -22,6 +22,13 @@
       For more info <a href="https://haus-des-engagements.de/angebote/materialverleih/">go here</a>.
     {% endblocktrans %}
   </p>
+  {% if pauses %}
+    <div id="lending-pause-notice" class="alert alert-warning" role="alert">
+      <h2 class="alert-heading h5">{% trans "Lending is paused" %}</h2>
+      {% for pause in pauses %}<p>{{ pause.message }}</p>{% endfor %}
+      <p class="mb-0">{% trans "You can look at the equipment, but it cannot be borrowed at the moment." %}</p>
+    </div>
+  {% endif %}
   {% if show_login_notice %}
     <div id="item-booking-login-notice" class="alert alert-info" role="alert">
       {% url 'account_login' as login_url %}
@@ -161,7 +168,7 @@
                          max="{{ row.available }}"
                          value="0"
                          data-daily-rate="{{ row.daily_rate|default:0 }}"
-                         {% if row.available == 0 %}disabled{% endif %} />
+                         {% if row.available == 0 or pauses %}disabled{% endif %} />
                 </td>
               </tr>
             {% empty %}
@@ -179,7 +186,9 @@
   <div id="item-booking-modal-container"></div>
   <div class="mt-4 d-flex justify-content-end">
     <button type="button"
+            id="continue-to-preview"
             class="btn btn-primary btn-lg"
+            {% if pauses %}disabled{% endif %}
             hx-post="{% url 'lending:preview-loan' %}"
             hx-include="#item-booking-form"
             hx-target="#item-booking-modal-container"

@@ -61,6 +61,7 @@ def build_loan_request(
         ValidationError: with a code that names the reason
         PermissionDenied: without a confirmed booking permission
     """
+    _check_not_paused()
     _check_borrower(user, organization)
     period = _check_dates(pickup_date, return_date)
     days = selectors.count_days(pickup_date, return_date)
@@ -102,6 +103,13 @@ def build_loan_request(
         days=days,
         lines=lines,
     )
+
+
+def _check_not_paused() -> None:
+    """A pause stops everybody, managers too, with the message it was given."""
+    pause = selectors.get_active_pauses().first()
+    if pause is not None:
+        raise ValidationError(pause.message, code="paused")
 
 
 def _check_borrower(user, organization: Organization) -> None:

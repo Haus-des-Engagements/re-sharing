@@ -4146,6 +4146,31 @@ msgstr "Schließzeit des Materialverleihs"
 msgid "Lending closures"
 msgstr "Schließzeiten des Materialverleihs"
 
+msgid "Shown at the top of the borrow page while the pause is active."
+msgstr "Wird oben auf der Ausleihseite angezeigt, solange die Pause aktiv ist."
+
+msgid ""
+"While a pause is active, the items are listed but nothing can be borrowed. "
+"Existing loans are not affected."
+msgstr ""
+"Solange eine Pause aktiv ist, wird das Material angezeigt, kann aber nicht "
+"ausgeliehen werden. Bestehende Ausleihen bleiben unverändert."
+
+msgid "Lending pause"
+msgstr "Pause des Materialverleihs"
+
+msgid "Lending pauses"
+msgstr "Pausen des Materialverleihs"
+
+msgid "Lending is paused"
+msgstr "Der Materialverleih pausiert"
+
+msgid ""
+"You can look at the equipment, but it cannot be borrowed at the moment."
+msgstr ""
+"Du kannst dir das Material ansehen, es kann aber zurzeit nicht ausgeliehen "
+"werden."
+
 msgid "This booking cannot be confirmed"
 msgstr "Die Buchung kann nicht bestätigt werden."
 

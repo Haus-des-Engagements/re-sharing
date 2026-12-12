@@ -335,5 +335,32 @@ class LendingClosure(TimeStampedModel):
         return date.weekday() in self.get_weekdays()
 
 
+class LendingPause(TimeStampedModel):
+    """While a pause is active nobody gets a new loan, and the borrow page
+    shows its message."""
+
+    message = CharField(
+        _("Message"),
+        max_length=512,
+        help_text=_("Shown at the top of the borrow page while the pause is active."),
+    )
+    is_active = BooleanField(
+        _("Active"),
+        default=True,
+        help_text=_(
+            "While a pause is active, the items are listed but nothing can be "
+            "borrowed. Existing loans are not affected."
+        ),
+    )
+
+    class Meta:
+        verbose_name = _("Lending pause")
+        verbose_name_plural = _("Lending pauses")
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.message
+
+
 auditlog.register(Loan, exclude_fields=["created", "updated"])
 auditlog.register(LoanLine, exclude_fields=["created", "updated"])

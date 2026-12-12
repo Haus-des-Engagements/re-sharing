@@ -24,6 +24,7 @@ LOANS_PER_PAGE = 20
 ERROR_TITLES = {
     "login_required": _("Login required"),
     "not_eligible": _("Borrowing not available"),
+    "paused": _("Lending is paused"),
 }
 
 
@@ -50,7 +51,8 @@ def _parse_date(value: str | None) -> date | None:
 @require_http_methods(["GET"])
 def create_loan_view(request: HttpRequest) -> HttpResponse:
     """The borrow page: dates, organization and the items with their stock.
-    Visitors see it too; borrowing needs a login."""
+    Visitors see it too; borrowing needs a login. While lending is paused it
+    shows why and offers no way on."""
     pickup_date = _parse_date(request.GET.get("pickup_date"))
     return_date = _parse_date(request.GET.get("return_date"))
     if not (pickup_date and return_date):
@@ -72,6 +74,7 @@ def create_loan_view(request: HttpRequest) -> HttpResponse:
         "return_date": return_date.isoformat() if return_date else None,
         "closure_ranges": selectors.get_closure_ranges(),
         "show_login_notice": not organizations.exists(),
+        "pauses": list(selectors.get_active_pauses()),
     }
     if is_htmx(request):
         return render(request, "lending/create-loan.html#item-list", context)

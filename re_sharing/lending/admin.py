@@ -4,6 +4,7 @@ from import_export.admin import ImportExportMixin
 from .models import Item
 from .models import ItemImage
 from .models import LendingClosure
+from .models import LendingPause
 from .models import LendingTimeSlot
 from .models import Loan
 from .models import LoanLine
@@ -79,6 +80,14 @@ class LendingClosureAdmin(admin.ModelAdmin):
         "days_of_week",
         "is_active",
     ]
+    list_filter = ["is_active"]
+    search_fields = ["id", "message"]
+    ordering = ["id"]
+
+
+@admin.register(LendingPause)
+class LendingPauseAdmin(admin.ModelAdmin):
+    list_display = ["id", "message", "is_active", "updated"]
     list_filter = ["is_active"]
     search_fields = ["id", "message"]
     ordering = ["id"]

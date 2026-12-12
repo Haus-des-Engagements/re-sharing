@@ -14,6 +14,7 @@ from factory.django import ImageField
 from re_sharing.lending.models import Item
 from re_sharing.lending.models import ItemImage
 from re_sharing.lending.models import LendingClosure
+from re_sharing.lending.models import LendingPause
 from re_sharing.lending.models import LendingTimeSlot
 from re_sharing.lending.models import Loan
 from re_sharing.lending.models import LoanLine
@@ -84,3 +85,11 @@ class LendingClosureFactory(DjangoModelFactory):
 
     class Meta:
         model = LendingClosure
+
+
+class LendingPauseFactory(DjangoModelFactory):
+    message = "Lending is paused"
+    is_active = True
+
+    class Meta:
+        model = LendingPause
