@@ -1,44 +1,62 @@
 ## Context
 
-Equipment (lendable-item) bookings are modelled as a `BookingGroup` with one child `Booking` per item (`re_sharing/bookings/models.py`). Managers view a group at `manager_show_booking_group_view` (`re_sharing/bookings/views_item_bookings.py`) rendered by `manager_show_booking_group.html`. The template gates its cancel actions behind `Booking.is_cancelable()` / `BookingGroup.is_cancelable()`, both of which return `False` once the booking start is in the past (`Booking.is_cancelable` in `models.py`). The manager cancel *services* (`manager_cancel_booking_group`, `manager_cancel_item_in_booking_group` in `services_item_bookings.py`) already ignore `is_cancelable`, so the block is purely in the UI.
-
-Item creation logic lives in `create_item_booking_group` / `validate_item_booking_data` (`services_item_bookings.py`), which already has a manager-bypass branch for private-item bookability. `BookingMessage` (`models.py`) attaches to a single `Booking`, and `save_bookingmessage` (`services.py`) always enqueues `send_new_booking_message_email`. The customer-facing group page (`show-booking-group.html`) currently shows no messages.
-
-The yearly free bookings quota (`Compensation.counts_against_free_bookings`, `Booking.uses_free_booking`) applies to room bookings. Item bookings are never free, but nothing enforces that yet: the customer item flow falls back to `compensations.first()`, which can be a no-rate compensation that counts against free bookings, and `get_legacy_consuming_bookings` in `services_quota_transition.py` does not filter out item bookings.
+A loan (`lending.Loan`) has a period and lines (`LoanLine`) with item, quantity, the daily rate as booked, a stored amount and `cancelled_at`. The total of a loan is the sum of its active lines. Managers confirm and cancel through `manager_confirm_loan`, `manager_cancel_loan` and `manager_cancel_loan_line`; all three refuse once the period has started, like the borrower's actions, because they share `Loan.is_cancelable()`. Loans have no messages or comments.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Let managers correct booking groups after the fact — add an item, cancel items/groups (including past ones), set a custom item price, and post a customer-visible comment with no email.
-- Reuse existing services, forms, and helpers; keep creation/cancel logic in the service layer per the Hacksoft styleguide.
-- Follow existing manager-view conventions (`@manager_required`, service-level manager checks, redirect back to the detail page).
+
+- Managers correct a loan after the fact without the admin.
+- The borrower sees what a manager noted.
 
 **Non-Goals:**
-- No data-model or migration changes.
-- No changes to the customer booking flow or to room/parking-lot bookings, except that item compensation selection skips free-booking compensations.
-- No editing of pickup/return dates on an existing group (add-item reuses the group's dates).
-- No new email notifications.
+
+- See the proposal.
 
 ## Decisions
 
-- **Edit `total_amount` directly for custom prices.** The `Booking.total_amount` field already exists and the group total is a `Sum` of it, so a single number input per item is the least-code path. Alternative — a per-booking custom daily rate — would need a new field/model change for no functional gain here.
+### 1. Adding a line is an override
 
-- **"Remove item" = cancel, reusing `manager_cancel_item_in_booking_group`.** Keeps the row for audit/history (auditlog is registered on `Booking`). A hard delete was considered but loses the record; cancel already exists and is what the manager list expects.
+`manager_add_loan_line(user, slug, item_id, quantity, total_amount=None)` adds a line for the loan's period. It checks neither stock nor pickup and return days nor closures nor a lending pause: the manager records what happened. It refuses a cancelled loan and a quantity below one.
 
-- **Add-item is a manager override.** A new `manager_add_item_to_booking_group` service derives the timespan/dates from an existing child booking (`bookings_of_bookinggroup.first()`), picks a compensation via `Resource.get_bookable_compensations(org)` excluding compensations that count against free bookings (prefer one with a `daily_rate`, else any remaining compensation on the resource), and creates the `Booking` with `is_item_booking=True` — mirroring `create_item_booking_group` but skipping availability and lending-day validation. `total_amount` uses the manager-supplied value, else `calculate_item_total(...)`. The `is_item_booking=True` flag keeps it out of the room-overlap exclusion constraint.
+Without an amount the line is priced like any other: the item's daily rate, the quantity and `count_days` of the loan's period through `calculate_line_total`, and the rate is stored on the line. With an amount, the rate is stored only if it gives that amount.
 
-- **Item bookings never use free bookings.** Item bookings are never free, so they are kept out of the quota entirely: compensation selection for items (customer flow and manager add-item) excludes compensations with `counts_against_free_bookings=True`, item bookings always keep `uses_free_booking=False`, and the quota transition skips `is_item_booking=True` bookings. `get_free_bookings_used` needs no change, since it only counts `uses_free_booking=True`. Alternative — rejecting such compensations on item resources at model level — was not chosen because a compensation can be shared by room and item resources.
+An item may appear on several lines of a loan. Merging into an existing line would hide that something was added later.
 
-- **Comment bypasses `save_bookingmessage`.** A new `manager_add_booking_group_message` service creates the `BookingMessage` on the group's first booking and saves it directly, so `send_new_booking_message_email` is never enqueued. Messages are queried group-wide (`BookingMessage.objects.filter(booking__booking_group=group)`) and rendered on both the manager and customer group templates so the customer can see them.
+### 2. The amount of a line is edited directly
 
-- **Un-gate cancel in the template only.** Switch the cancel-action conditions from `is_cancelable` to `status != CANCELLED` (value `3`). The services already permit it, so no service change is needed for past-booking cancellation.
+`manager_set_loan_line_amount(user, slug, line_id, total_amount)` writes `total_amount`. The stored daily rate is kept only if rate × quantity × days still gives the amount and is emptied otherwise, the rule the conversion used: a rate on a line always explains its amount. Cancelled lines cannot be changed; they do not count in the total.
 
-- **Plain POST + redirect for the new manager actions.** Add-item, price edit, and comment are simple correction actions; standard forms that redirect back to `manager-show-booking-group` with a `messages.success`/`error` are simpler and more robust than htmx partial swaps. The existing htmx item-cancel is retained.
+*Alternative:* a custom daily rate per line. The manager knows the amount, not the rate, and agreed prices are rarely per day.
+
+### 3. Managers cancel without the limit
+
+The manager services stop using `is_cancelable()` and refuse only what is already cancelled. The borrower's services keep the limit. The manager's loan page offers the actions accordingly. Cancelling stays a mark (`cancelled_at`, status), nothing is deleted; both models are in the audit log.
+
+### 4. Comments are a model of their own
+
+```
+LoanComment
+  loan (cascade), user (protect), text (max. 2048), created
+```
+
+`manager_add_loan_comment(user, slug, text)` creates one. No email is sent, so there is no task to bypass. The borrower's and the manager's loan page list the comments oldest first with author and time; the manager's page has the form and says that the borrower can read it.
+
+Only managers write. A comment cannot be edited or deleted outside the admin.
+
+*Alternative:* reusing `BookingMessage` would make lending depend on bookings again.
+
+### 5. Requests
+
+Like the existing manager actions of a loan: POST only, manager only, a message on success or refusal and a redirect to the manager's loan page.
 
 ## Risks / Trade-offs
 
-- **Add-item requires a valid compensation** (FK is `PROTECT`, non-null). → Service falls back from bookable compensations to any compensation on the resource (both excluding free-booking compensations), and raises `ValidationError` with a clear message if none exists.
-- **Group with no remaining bookings can't derive dates.** → Because remove = cancel (rows retained), `bookings_of_bookinggroup.first()` still returns a (cancelled) booking; the service raises `ValidationError` only in the degenerate empty-group case.
-- **Item resource with only free-booking compensations.** → Customers and managers get the existing "No compensation available" error instead of a silently free booking; the manager fixes the resource's compensations in the admin.
-- **Custom price is unvalidated free input.** → Acceptable: managers are trusted; the field is a standard `DecimalField(max_digits=8, decimal_places=2)` and normal form/decimal validation applies.
-- **Comment visibility now spans the group.** → Querying by `booking__booking_group` shows all item messages together, which is the desired behaviour for a group-level comment thread.
+- [A line is added although nothing is in stock] → intended; availability of other loans in that period drops accordingly, it is never negative.
+- [An amount is typed wrongly] → the audit log holds the old value; the borrower sees the amount on the loan page.
+- [Amounts change after a loan was invoiced] → loans have no invoices yet. The change that adds them decides whether an invoice number locks a loan.
+- [A comment is the first text a borrower can receive from a manager without an email] → the form says so; emails are a non-goal.
+
+## Migration Plan
+
+One schema migration for `LoanComment`. No data migration: the three messages on old item bookings were not carried over (`separate-lending-app`, "Messages on item bookings").

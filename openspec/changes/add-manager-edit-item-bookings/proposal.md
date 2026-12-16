@@ -1,27 +1,35 @@
 ## Why
 
-Managers can view equipment (lendable-item) booking groups but can only cancel whole groups or single items, and even those actions disappear once a booking is in the past — the manager detail UI hides them behind `Booking.is_cancelable()`, which returns `False` for past bookings. Managers routinely need to correct bookings after the fact (a customer picked up an extra item, a price needs adjusting, a note needs recording), so this gap forces them into the Django admin.
+Managers can confirm and cancel a loan, but only until its period starts, and they cannot change what was lent. Corrections after the fact are routine: an organization took one more item at pickup, a price was agreed by hand, something needs to be noted for the borrower. Today that means the Django admin.
+
+This change was first written for booking groups. Lending has moved into its own app (`separate-lending-app`), so it is rewritten for `Loan` and `LoanLine`. Its changes to the free bookings quota are dropped: a loan is no booking and cannot use a free booking.
 
 ## What Changes
 
-- Add a manager action to **add an item** to an existing booking group, reusing the group's pickup/return dates and skipping availability/lending-day validation (manager override). Requires resource + quantity + price.
-- Add a manager action to **set a custom price** on an item by editing its total amount directly.
-- Keep **remove item** as a cancel (item status set to Cancelled, row retained) — reusing the existing item-cancel service.
-- Add a manager action to **post a comment** on a booking group as a `BookingMessage` that sends **no** email and is **visible to the customer** on their booking-group page.
-- **Keep item bookings out of the free bookings quota**: item bookings are never free. Compensation selection for items (customer flow and manager add-item) skips compensations that count against free bookings, item bookings never set `uses_free_booking`, and the `apply_free_bookings_quota` transition skips item bookings.
-- **Un-gate cancellation of past bookings**: show the "Cancel All" and per-item cancel actions in the manager detail view whenever the group/item is not already cancelled, instead of hiding them for past bookings.
+- Managers **add a line** to a loan: item, quantity and optionally an amount. The loan's period is used; stock, pickup and return days and closures are not checked.
+- Managers **set the amount** of a line.
+- Managers **cancel a loan or a line also after the period has started**. Borrowers keep the limit.
+- Managers **write a comment** on a loan. The borrower sees it on the loan page; no email is sent.
+
+### Non-goals
+
+- Changing the period of a loan, or the item and quantity of a line.
+- Comments by borrowers, and emails for comments.
+- Invoices for loans.
 
 ## Capabilities
 
 ### New Capabilities
-- `manager-item-booking-management`: Manager-facing management of equipment (lendable-item) booking groups — adding items, cancelling items/groups (including past bookings), setting custom item prices, and posting customer-visible comments without email notification. Also states that item bookings never use free bookings.
+
+None.
 
 ### Modified Capabilities
-- `free-bookings-transition`: the legacy-booking selection skips item bookings.
+
+- `manager-lending-management`: managers cancel without the limit of the period; new requirements for adding a line, setting an amount and commenting.
+- `equipment-lending`: the loan page shows the comments.
 
 ## Impact
 
-- Code: `re_sharing/bookings/services_item_bookings.py` (new manager services; compensation selection skips free-booking compensations), `re_sharing/bookings/services_quota_transition.py` (skip item bookings), `re_sharing/bookings/views_item_bookings.py` (new views + detail-view context), `re_sharing/bookings/urls.py` (three new routes), `re_sharing/templates/bookings/manager_show_booking_group.html` (add-item form, price editing, comment card, un-gated cancel), `re_sharing/templates/bookings/show-booking-group.html` (customer-visible comments), tests in `re_sharing/bookings/tests/`.
-- Reuses existing pieces: `MessageForm`, `BookingMessage`, `calculate_item_total`, `get_lendable_items`, `Resource.get_bookable_compensations`, and the existing `manager_cancel_*` services.
-- No data-model or migration changes; the manager comment path deliberately bypasses `save_bookingmessage` so `send_new_booking_message_email` is never enqueued.
-- Access is limited to managers via the existing `@manager_required` decorator and service-level manager checks.
+- `re_sharing/lending`: model `LoanComment` with migration and admin; services, selectors, forms, manager views, routes; templates of the manager's and the borrower's loan page.
+- Nothing outside `lending`.
+- Depends on `separate-lending-app`, whose specs it modifies; that change is archived first.
