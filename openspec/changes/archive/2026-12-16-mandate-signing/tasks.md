@@ -27,4 +27,4 @@
 - [x] 5.1 Correct the delta specs of `document-signing` and `contract-text-signing` and update ADR 0031
 - [x] 5.2 Update the manager guide for agreements
 - [x] 5.3 German translations for all new and changed strings
-- [ ] 5.4 Run the full test suite with coverage; run pre-commit on all changed files and fix all errors
+- [x] 5.4 Run the full test suite with coverage; run pre-commit on all changed files and fix all errors

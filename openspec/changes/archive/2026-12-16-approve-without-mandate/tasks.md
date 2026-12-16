@@ -6,4 +6,4 @@
 ## 2. Wrap-up
 
 - [x] 2.1 Update the manager guide and the German translations
-- [ ] 2.2 Run the full test suite with coverage; run pre-commit on all changed files and fix all errors
+- [x] 2.2 Run the full test suite with coverage; run pre-commit on all changed files and fix all errors

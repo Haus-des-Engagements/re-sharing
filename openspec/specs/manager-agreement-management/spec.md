@@ -5,7 +5,7 @@ TBD - created by archiving change agreement-fields-and-manager-agreements. Updat
 ## Requirements
 ### Requirement: Managers create agreements
 
-A manager SHALL be able to create an agreement in the frontend for a confirmed organization and an active kind within the manager's scope, whether or not the kind accepts applications. The manager SHALL first choose the kind, then fill the organization, the status `Submitted` or `Active`, the common agreement data, the kind's fields and optionally the signed document and notes. The system SHALL refuse kinds outside the manager's scope, inactive kinds, organizations that are not confirmed and an organization that already has a submitted or active agreement of the kind. Creating SHALL NOT send emails. The kind's minimum amount SHALL NOT bind managers, so that existing agreements with lower amounts can be entered; it is shown as a hint.
+A manager SHALL be able to create an agreement in the frontend for a confirmed organization and an active kind within the manager's scope, whether or not the kind accepts applications. Creating SHALL start from the manager's list of agreements; an organization's page SHALL NOT offer it. The manager SHALL first choose the kind, then fill the organization, the status `Submitted` or `Active`, the common agreement data, the kind's fields and optionally the signed document and notes. The system SHALL refuse kinds outside the manager's scope, inactive kinds, organizations that are not confirmed and an organization that already has a submitted or active agreement of the kind. Creating SHALL NOT send emails. The kind's minimum amount SHALL NOT bind managers, so that existing agreements with lower amounts can be entered; it is shown as a hint.
 
 #### Scenario: Submitted agreement from a paper application
 
@@ -39,10 +39,10 @@ A manager SHALL be able to create an agreement in the frontend for a confirmed o
 - **WHEN** a manager creates an agreement of a kind the organization already holds as submitted or active
 - **THEN** the form is rejected with a message naming the existing agreement
 
-#### Scenario: Preselected organization
+#### Scenario: Organization page
 
-- **WHEN** a manager starts creating an agreement from an organization's page
-- **THEN** the create form has that organization preselected
+- **WHEN** a manager opens an organization's page
+- **THEN** it offers no action to add an agreement
 
 #### Scenario: Non-manager
 
@@ -86,4 +86,3 @@ A manager within scope SHALL be able to delete a submitted agreement without col
 
 - **WHEN** an agreement has any collection
 - **THEN** neither the frontend nor the admin offers deleting it
-

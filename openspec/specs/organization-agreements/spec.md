@@ -95,7 +95,7 @@ An agreement SHALL carry a signed document (PDF, private storage) with its signi
 
 ### Requirement: Manager records the board decision
 
-The system SHALL allow a manager within scope to approve or reject a submitted agreement, recording a decision date. Approval SHALL require a complete signed document and an active mandate. Deciding on an agreement that is not submitted SHALL be refused. Non-managers SHALL be denied. Agreement decisions SHALL NOT change the organization status.
+The system SHALL allow a manager within scope to approve or reject a submitted agreement, recording a decision date. Approval SHALL require a complete signed document. Approval SHALL NOT require a SEPA mandate: an agreement without a mandate, or with a mandate that has no signed document, is approved like any other, its collections wait for a signed mandate before they enter a collection run, and the approval form SHALL tell the manager that no signed mandate exists. Deciding on an agreement that is not submitted SHALL be refused. Non-managers SHALL be denied. Agreement decisions SHALL NOT change the organization status.
 
 #### Scenario: Approve a submitted agreement
 
@@ -111,13 +111,19 @@ The system SHALL allow a manager within scope to approve or reject a submitted a
 
 #### Scenario: Approval without mandate
 
-- **WHEN** a manager approves a submitted agreement without an active mandate
-- **THEN** the approval is refused with a message naming the missing mandate
+- **WHEN** a manager approves a submitted agreement that has a complete signed document and no mandate
+- **THEN** the agreement status becomes `Active` with all effects of approval
+- **AND** its collections carry no mandate and are in no collection run until a mandate is signed
 
 #### Scenario: Approval with mandate awaiting its signed PDF
 
 - **WHEN** a manager approves a submitted agreement whose mandate was saved without a signed PDF
-- **THEN** the approval is refused with a message naming the missing signed mandate
+- **THEN** the agreement status becomes `Active` and its collections wait for the signed mandate
+
+#### Scenario: Hint in the approval form
+
+- **WHEN** a manager opens a submitted agreement without an active mandate
+- **THEN** the approval form says that no signed mandate exists and that fees are not collected until one is signed
 
 #### Scenario: Reject a submitted agreement
 
@@ -232,22 +238,47 @@ The system SHALL allow a manager to end an active agreement on a given date, def
 
 ### Requirement: Agreement visibility
 
-The system SHALL show an organization's agreements with status, amount and collections to its confirmed users. Managers SHALL see a list of agreements filterable by kind and status within their scope, with a count of submitted agreements, and the organization list SHALL link to it. Other users SHALL be denied.
+The system SHALL show an organization's agreements with kind, status, amount, start and end in the agreements section of the organization page, each linked to its agreement page, to the organization's confirmed users and to managers who can manage the organization; collections are shown on the agreement page. There SHALL be no separate page for an organization's agreements. Managers SHALL see a list of agreements filterable by kind, status and whether the agreement has an open mandate, within their scope, with a count of submitted agreements, and the organization list SHALL link to it. The list SHALL show for each agreement the reference of its open mandate, the one that is not revoked, linked to the mandate and marked while its signed document is missing. Other users SHALL NOT see an organization's agreements.
 
 #### Scenario: Organization user sees own agreements
 
-- **WHEN** a confirmed user of an organization opens the organization's agreements page
-- **THEN** all agreements of that organization are listed
+- **WHEN** a confirmed user of an organization opens the organization page
+- **THEN** all agreements of that organization are listed in its agreements section, each linked to its page
+
+#### Scenario: Organization without agreements
+
+- **WHEN** a confirmed user opens the page of an organization that has no agreements
+- **THEN** the agreements section says so and offers the kinds the organization can apply for
+
+#### Scenario: Manager sees the organization's agreements
+
+- **WHEN** a manager who can manage the organization opens the organization page
+- **THEN** the organization's agreements are listed and the page offers no action to add an agreement
 
 #### Scenario: Foreign user denied
 
-- **WHEN** a user without a confirmed permission on the organization opens its agreements page
-- **THEN** the action is denied
+- **WHEN** a user without a confirmed permission on the organization opens the organization page
+- **THEN** the page shows no agreements section
 
 #### Scenario: Manager list filtered by status
 
 - **WHEN** a manager filters the agreement list by `Submitted`
 - **THEN** only submitted agreements of kinds within the manager's scope are listed
+
+#### Scenario: Manager list shows the mandate reference
+
+- **WHEN** a manager opens the agreement list and an agreement has a mandate that is not revoked
+- **THEN** the agreement's row shows the mandate's reference, linked to the mandate
+
+#### Scenario: Mandate awaiting the signed document
+
+- **WHEN** an agreement's open mandate has no signed document
+- **THEN** the reference is shown with a note that the signed mandate is awaited
+
+#### Scenario: Manager list filtered by mandate
+
+- **WHEN** a manager filters the agreement list by `without SEPA mandate`
+- **THEN** only agreements without a mandate or with revoked mandates only are listed
 
 ### Requirement: Existing agreements entered in the admin
 

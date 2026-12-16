@@ -40,3 +40,8 @@ A manager SHALL be able to create an agreement in the frontend for a confirmed o
 
 - **WHEN** a manager opens an organization's page
 - **THEN** it offers no action to add an agreement
+
+#### Scenario: Non-manager
+
+- **WHEN** a user who is not a manager opens the create form
+- **THEN** access is denied
