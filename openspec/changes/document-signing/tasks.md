@@ -23,11 +23,9 @@
 - [x] 4.2 Add tests for `approve_agreement` on a kind with the flag: refused without signatory title, refused without signature, on success the operator's signature page with the manager's name and title is appended to a contract signed online and to an uploaded one and all effects of approval happen; a failing approval leaves the document unchanged; kinds without the flag and rejection are unchanged
 - [x] 4.3 Implement the service change, the signature fields in the approval form for kinds with the flag, and the view; view tests for approval and refusals
 
-## 5. Registration document (after `organization-terms`)
+## 5. Registration document
 
-- [ ] 5.1 Add form tests: signature and function fields appear only when the registration document's current version has a file; exactly one of upload or signature
-- [ ] 5.2 Add service tests for `create_organization` with a signature: the registration document is the version's PDF followed by the signature page with the organization's name and address, the date is today, terms acceptance and manager email as for an upload
-- [ ] 5.3 Implement the form, service and template changes; view test
+Moved to `organization-terms`, which makes signing the registration document online the only way for members.
 
 ## 6. Replacing signed documents (red, then green)
 

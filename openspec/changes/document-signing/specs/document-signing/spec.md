@@ -2,7 +2,7 @@
 
 ### Requirement: Signing input
 
-Forms that offer online signing SHALL ask for the typed name and a drawn signature, and SHALL show, above the drawing area, a sentence stating that the signer agrees to the content of the document and may sign on behalf of the named party. The signature page SHALL record the same statement. Name and drawing SHALL be required together. A form SHALL be able to require the signature and is then invalid without name and drawing. A drawing that is not a PNG image or exceeds 200 KB SHALL be refused. A form that also takes an uploaded PDF SHALL refuse a drawn signature together with an upload. The signer's function SHALL be taken from the data the form or the agreement already holds.
+Forms that offer online signing SHALL ask for the typed name and a drawn signature, and SHALL show, above the drawing area, a sentence stating that the signer agrees to the content of the document and may sign on behalf of the named party. The signature page SHALL record the same statement. Name and drawing SHALL be required together. A form SHALL be able to require the signature and is then invalid without name and drawing. A drawing that is not a PNG image or exceeds 200 KB SHALL be refused. No form SHALL take a drawn signature and an uploaded PDF together: signing and uploading are separate forms. The signer's function SHALL be taken from the data the form or the agreement already holds.
 
 #### Scenario: Name and drawing accepted
 
@@ -23,11 +23,6 @@ Forms that offer online signing SHALL ask for the typed name and a drawn signatu
 
 - **WHEN** the submitted drawing is not a PNG image
 - **THEN** the form is invalid and nothing is signed
-
-#### Scenario: Upload and signature
-
-- **WHEN** a user submits an uploaded PDF and a drawn signature
-- **THEN** the form is invalid with a message to choose one
 
 #### Scenario: Sentence above the drawing area
 
@@ -148,34 +143,9 @@ An agreement kind SHALL optionally require a countersignature, and a manager SHA
 - **WHEN** a manager without signatory title rejects a coworking agreement
 - **THEN** the agreement is rejected
 
-### Requirement: Registration document signed online
-
-When the registration document has a current version with a file, the organization creation form SHALL offer online signing next to the upload, together with a field for the signer's function. Exactly one of the two SHALL be provided. With a signature, the system SHALL sign that file on behalf of the new organization, named with its address, and store the result as the organization's registration document with today's date. Without such a file the form SHALL offer only the upload.
-
-#### Scenario: Registration signed online
-
-- **WHEN** a user creates an organization signing online with name, function and drawing
-- **THEN** the organization's registration document is the current version's PDF followed by a signature page naming the user, the function and the organization with its address
-- **AND** its registration document date is today
-
-#### Scenario: Registration uploaded
-
-- **WHEN** a user creates an organization with an uploaded PDF and signing date
-- **THEN** the organization is created as before
-
-#### Scenario: Neither upload nor signature
-
-- **WHEN** a user submits the creation form with neither an upload nor a signature
-- **THEN** the form is invalid
-
-#### Scenario: No file to sign
-
-- **WHEN** the registration document has no current version with a file
-- **THEN** the creation form offers only the upload
-
 ### Requirement: Signing by hand stays possible
 
-The organization creation form SHALL keep its upload of a hand-signed PDF next to online signing. For agreement contracts and SEPA mandates the upload SHALL be a manager's: when entering an agreement or adding a mandate and, while the agreement is submitted or active, on the agreement page and the mandate page, where it SHALL replace a stored document, including one signed online. Members SHALL NOT upload a contract or a mandate.
+For agreement contracts and SEPA mandates the upload of a hand-signed PDF SHALL be a manager's: when entering an agreement or adding a mandate and, while the agreement is submitted or active, on the agreement page and the mandate page, where it SHALL replace a stored document, including one signed online. Members SHALL NOT upload a contract or a mandate.
 
 #### Scenario: Manager uploads after an online signature
 

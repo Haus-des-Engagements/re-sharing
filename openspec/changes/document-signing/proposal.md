@@ -11,7 +11,7 @@ Since `agreement-documents`, the system produces the documents to sign itself: t
 - **Agreement contracts:** for kinds with a contract template, the applicant signs the prefilled contract when applying or afterwards.
 - **SEPA mandates:** the generated mandate is signed when the bank data is saved or afterwards from the mandate page.
 - **Countersignature:** an agreement kind can require a countersignature. Approving such an agreement is then reserved to managers with a signatory title, who sign in the approval form; their signature page is appended to the stored contract, whether it was signed online or uploaded.
-- **Registration document:** after `organization-terms`, the creation form offers signing the registration document's current version online.
+- **Registration document:** not part of this change. `organization-terms` makes signing it online the only way for members and builds on the signing module added here.
 - ADR on the signature level: simple electronic signature, why the document itself is enough evidence, and when a qualified signature would be needed.
 
 ### Non-goals
@@ -26,7 +26,7 @@ Since `agreement-documents`, the system produces the documents to sign itself: t
 ## Capabilities
 
 ### New Capabilities
-- `document-signing`: signing input, the signature page, online signing of agreement contracts, SEPA mandates and the registration document, and the countersignature on approval.
+- `document-signing`: signing input, the signature page, online signing of agreement contracts and SEPA mandates, and the countersignature on approval.
 
 ### Modified Capabilities
 
@@ -37,6 +37,5 @@ None. `organization-agreements` and `sepa-mandates` require a signed document wi
 - `utils`: a module `signing` with the two form fields and the function that appends the signature page; one template partial; `signature_pad` vendored as a static file; tests.
 - `agreements`: `AgreementKind.requires_countersignature`; the signature fields in the application, signed document, mandate and approval forms; `create_agreement`, `upload_signed_document`, `create_mandate`, `upload_signed_mandate` and `approve_agreement` accept a signature.
 - `providers`: `Manager.signatory_title`.
-- `organizations`, after `organization-terms`: the creation form and `create_organization`.
 - No new Python dependencies (`pypdf`, `reportlab` and `Pillow` are in use), no new settings, no new models, no new personal data.
 - Legal checks before rollout, listed in the ADR: statutes on membership form, commercial lease text form, the bank's creditor agreement on mandate form.

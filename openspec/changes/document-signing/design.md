@@ -57,7 +57,7 @@ Signature lines printed in a contract template or on the mandate stay empty. For
 
 Two form fields in a mixin: `signature_name` (at most 100 characters) and `signature_image`. They exist only when the form is created with `signing_for`, the party signed for, so a form that does not offer signing ignores a posted signature. The image field decodes the data URL and refuses anything Pillow does not open as a PNG, that exceeds 200 KB or is larger than 4000 pixels on a side. An empty pad posts nothing and counts as not signed; the server does not inspect pixels. `clean()` requires name and drawing together, and refuses a drawing together with an upload. A drawing is not rendered again after a failed submit; the user draws again.
 
-The function is never typed for signing: contracts and mandates use the agreement's `contact_person_function`, the countersignature the manager's signatory title, and the registration form asks for it as part of the form.
+The function is never typed for signing: contracts and mandates use the agreement's `contact_person_function`, the countersignature the manager's signatory title, and the registration form of `organization-terms` asks for it as part of the form.
 
 ### D5: Agreement contracts
 
@@ -81,7 +81,7 @@ Alternatives: a separate countersign action before approval (a second state "cou
 
 ### D8: Registration document
 
-After `organization-terms` the registration document is a terms document whose current version holds a PDF. When that version has a file, the creation form shows the signature fields and a function field next to the upload. With a signature, `create_organization` appends the signature page to that file on behalf of the organization, named with its address, and stores the result in `registration_document` with today's date. Everything else, including the terms acceptance, is as for an upload. Without such a file the form is unchanged.
+Moved to `organization-terms`. That change makes the online signature the only way for members to provide the registration document, generates the signed PDF from the document's text and leaves the upload to managers, as `contract-text-signing` and `mandate-signing` did for contracts and mandates. Nothing of it is built here.
 
 ### D9: The upload stays, replacing ends with the decision
 
@@ -102,7 +102,7 @@ Once the agreement is decided, members can no longer replace a stored signed con
 
 ## Migration Plan
 
-1. Contracts, mandates and the countersignature build on what is deployed. The registration part ships after `organization-terms`.
+1. Contracts, mandates and the countersignature build on what is deployed. The registration document is signed online with `organization-terms`.
 2. Deploy the migration with the two fields.
 3. Set `requires_countersignature` on coworking, office lease and cellar lease, and the signatory title of the managing director.
 4. Rollback: revert the release. Documents signed until then are ordinary PDFs in the existing fields and stay valid.
