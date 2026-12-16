@@ -16,14 +16,23 @@ from re_sharing.agreements.tests.factories import MembershipKindFactory
 from re_sharing.agreements.tests.factories import pdf_file
 from re_sharing.organizations.models import Organization
 from re_sharing.organizations.tests.factories import OrganizationFactory
+from re_sharing.utils.tests.helpers import signature_data
 
 BASE = {"start_date": "2027-03-01", "amount": "120", "contact_person_function": "Chair"}
+PARTY = "Example Organization"
+
+
+def _application(*, kind, data=None, **kwargs):
+    """The form of the application page, signed when it is given data."""
+    if data is not None:
+        data = {**signature_data(), **data}
+    return ApplicationForm(data=data, kind=kind, signing_for=PARTY, **kwargs)
 
 
 class ApplicationFormTest(TestCase):
     def test_kind_without_fields(self):
         kind = MembershipKindFactory()
-        form = ApplicationForm(data=BASE, kind=kind)
+        form = _application(data=BASE, kind=kind)
 
         assert form.is_valid(), form.errors
         assert form.details() == {}
@@ -34,11 +43,11 @@ class ApplicationFormTest(TestCase):
     def test_coworking_requires_details_and_deposit(self):
         kind = CoworkingKindFactory(requires_deposit=True)
 
-        form = ApplicationForm(data=BASE, kind=kind)
+        form = _application(data=BASE, kind=kind)
         assert not form.is_valid()
         assert {"desks", "hours_per_week", "deposit_amount"} <= set(form.errors)
 
-        form = ApplicationForm(
+        form = _application(
             data={
                 **BASE,
                 "desks": "2",
@@ -54,7 +63,7 @@ class ApplicationFormTest(TestCase):
     def test_minimum_enforced(self):
         kind = CoworkingKindFactory()
 
-        form = ApplicationForm(
+        form = _application(
             data={**BASE, "desks": "0", "hours_per_week": "10"}, kind=kind
         )
 
@@ -63,7 +72,7 @@ class ApplicationFormTest(TestCase):
     def test_type_validated(self):
         kind = CoworkingKindFactory()
 
-        form = ApplicationForm(
+        form = _application(
             data={**BASE, "desks": "abc", "hours_per_week": "10"}, kind=kind
         )
 
@@ -72,37 +81,71 @@ class ApplicationFormTest(TestCase):
     def test_end_date_required_and_after_start(self):
         kind = AgreementKindFactory(requires_end_date=True)
 
-        assert "end_date" in ApplicationForm(data=BASE, kind=kind).errors
-        form = ApplicationForm(data={**BASE, "end_date": "2027-02-01"}, kind=kind)
+        assert "end_date" in _application(data=BASE, kind=kind).errors
+        form = _application(data={**BASE, "end_date": "2027-02-01"}, kind=kind)
         assert "end_date" in form.errors
 
-        form = ApplicationForm(data={**BASE, "end_date": "2029-02-28"}, kind=kind)
+        form = _application(data={**BASE, "end_date": "2029-02-28"}, kind=kind)
         assert form.is_valid(), form.errors
         assert form.cleaned_data["end_date"] == date(2029, 2, 28)
 
     def test_detail_fields_follow_core_fields(self):
         kind = CoworkingKindFactory()
 
-        names = list(ApplicationForm(kind=kind).fields)
+        names = list(_application(kind=kind).fields)
 
         assert names.index("desks") > names.index("contact_person_function")
-        assert names.index("hours_per_week") < names.index("signed_document")
+        assert names.index("hours_per_week") < names.index("signature_name")
 
     def test_amount_must_be_positive(self):
-        form = ApplicationForm(
-            data={**BASE, "amount": "0"}, kind=MembershipKindFactory()
-        )
+        form = _application(data={**BASE, "amount": "0"}, kind=MembershipKindFactory())
 
         assert "amount" in form.errors
 
-    def test_signed_document_optional_but_with_date(self):
-        form = ApplicationForm(
-            data=BASE,
+    def test_signature_ends_the_form_and_no_upload_is_offered(self):
+        form = _application(kind=CoworkingKindFactory())
+
+        assert list(form.fields)[-2:] == ["signature_name", "signature_image"]
+        assert "signed_document" not in form.fields
+        assert "signed_on" not in form.fields
+        assert PARTY in form.fields["signature_image"].widget.description
+
+    def test_signature_required_for_every_kind(self):
+        for kind in [
+            MembershipKindFactory(contract_text="<p>Terms.</p>"),
+            MembershipKindFactory(contract_text=""),
+        ]:
+            form = ApplicationForm(data=BASE, kind=kind, signing_for=PARTY)
+
+            assert not form.is_valid()
+            assert form.errors["signature_name"] == ["Type your name to sign."]
+            assert form.errors["signature_image"] == ["Draw your signature."]
+
+    def test_name_without_drawing_and_drawing_without_name(self):
+        kind = MembershipKindFactory()
+
+        no_drawing = _application(data={**BASE, "signature_image": ""}, kind=kind)
+        no_name = _application(data={**BASE, "signature_name": ""}, kind=kind)
+
+        assert set(no_drawing.errors) == {"signature_image"}
+        assert set(no_name.errors) == {"signature_name"}
+
+    def test_signed_application_carries_the_signature(self):
+        form = _application(data=BASE, kind=MembershipKindFactory())
+
+        assert form.is_valid(), form.errors
+        assert form.signature.name == "Ada Example"
+
+    def test_posted_file_is_ignored(self):
+        form = _application(
+            data={**BASE, "signed_on": "2027-02-01"},
             files={"signed_document": pdf_file()},
             kind=MembershipKindFactory(),
         )
 
-        assert "signed_on" in form.errors
+        assert form.is_valid(), form.errors
+        assert "signed_document" not in form.cleaned_data
+        assert "signed_on" not in form.cleaned_data
 
 
 class MinimumAmountTest(TestCase):
@@ -110,19 +153,19 @@ class MinimumAmountTest(TestCase):
         self.kind = MembershipKindFactory(minimum_amount=Decimal(60))
 
     def test_below_minimum_rejected_with_hint(self):
-        form = ApplicationForm(data={**BASE, "amount": "40"}, kind=self.kind)
+        form = _application(data={**BASE, "amount": "40"}, kind=self.kind)
 
         assert "60" in form.errors["amount"][0]
         assert "60" in str(form.fields["amount"].help_text)
         assert form.fields["amount"].widget.attrs["min"] == Decimal(60)
 
     def test_minimum_accepted(self):
-        form = ApplicationForm(data={**BASE, "amount": "60"}, kind=self.kind)
+        form = _application(data={**BASE, "amount": "60"}, kind=self.kind)
 
         assert form.is_valid(), form.errors
 
     def test_no_minimum_no_hint(self):
-        form = ApplicationForm(kind=MembershipKindFactory())
+        form = _application(kind=MembershipKindFactory())
 
         assert "least" not in str(form.fields["amount"].help_text)
 
@@ -176,9 +219,7 @@ class MinimumAmountTest(TestCase):
         assert "amount" in edit.errors
 
     def test_applicants_may_not_enter_zero(self):
-        form = ApplicationForm(
-            data={**BASE, "amount": "0"}, kind=MembershipKindFactory()
-        )
+        form = _application(data={**BASE, "amount": "0"}, kind=MembershipKindFactory())
 
         assert not form.is_valid()
         assert form.errors["amount"] == ["The amount must be above zero."]
@@ -216,6 +257,44 @@ class ManagerAgreementFormTest(TestCase):
         assert list(form.fields)[:3] == ["organization", "status", "decided_at"]
         assert list(form.fields)[-1] == "notes"
 
+    def test_keeps_the_upload_with_its_date(self):
+        data = {
+            "organization": self.organization.id,
+            "status": Agreement.Status.ACTIVE,
+            "start_date": "2026-01-01",
+            "amount": "60",
+        }
+        files = {"signed_document": pdf_file()}
+
+        without_date = ManagerAgreementForm(data=data, files=files, kind=self.kind)
+        form = ManagerAgreementForm(
+            data={**data, "signed_on": "2025-12-01"},
+            files={"signed_document": pdf_file()},
+            kind=self.kind,
+        )
+
+        assert "signed_on" in without_date.errors
+        assert form.is_valid(), form.errors
+        assert form.cleaned_data["signed_document"]
+        assert form.cleaned_data["signed_on"] == date(2025, 12, 1)
+
+    def test_offers_no_signature(self):
+        form = ManagerAgreementForm(
+            data={
+                "organization": self.organization.id,
+                "status": Agreement.Status.SUBMITTED,
+                "start_date": "2026-01-01",
+                "amount": "60",
+                **signature_data(),
+            },
+            kind=self.kind,
+        )
+
+        assert "signature_name" not in form.fields
+        assert "signature_image" not in form.fields
+        assert form.is_valid(), form.errors
+        assert form.signature is None
+
     def test_status_limited_to_submitted_and_active(self):
         form = ManagerAgreementForm(
             data={
@@ -245,6 +324,9 @@ class ManagerAgreementEditFormTest(TestCase):
         assert form.initial["notes"] == "Note"
         assert form.fields["desks"].initial == 2  # noqa: PLR2004
         assert "signed_document" not in form.fields
+        assert "signed_on" not in form.fields
+        assert "signature_name" not in form.fields
+        assert "signature_image" not in form.fields
         assert "status" not in form.fields
 
     def test_removed_choice_kept(self):

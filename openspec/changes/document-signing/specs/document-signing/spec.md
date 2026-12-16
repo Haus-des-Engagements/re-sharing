@@ -2,7 +2,7 @@
 
 ### Requirement: Signing input
 
-Forms that offer online signing SHALL ask for the typed name and a drawn signature, and SHALL show a sentence stating that the signer has read the document and may sign on behalf of the named party. Name and drawing SHALL be required together. A drawing that is not a PNG image or exceeds 200 KB SHALL be refused. A form SHALL refuse a drawn signature together with an uploaded PDF. The signer's function SHALL be taken from the data the form or the agreement already holds.
+Forms that offer online signing SHALL ask for the typed name and a drawn signature, and SHALL show, above the drawing area, a sentence stating that the signer agrees to the content of the document and may sign on behalf of the named party. The signature page SHALL record the same statement. Name and drawing SHALL be required together. A form SHALL be able to require the signature and is then invalid without name and drawing. A drawing that is not a PNG image or exceeds 200 KB SHALL be refused. A form that also takes an uploaded PDF SHALL refuse a drawn signature together with an upload. The signer's function SHALL be taken from the data the form or the agreement already holds.
 
 #### Scenario: Name and drawing accepted
 
@@ -14,6 +14,11 @@ Forms that offer online signing SHALL ask for the typed name and a drawn signatu
 - **WHEN** a user submits a drawn signature without a name
 - **THEN** the form is invalid and nothing is signed
 
+#### Scenario: Required signature missing
+
+- **WHEN** a user submits a form that requires the signature without name and drawing
+- **THEN** the form is invalid with a message at the name and at the drawing
+
 #### Scenario: Not an image
 
 - **WHEN** the submitted drawing is not a PNG image
@@ -23,6 +28,11 @@ Forms that offer online signing SHALL ask for the typed name and a drawn signatu
 
 - **WHEN** a user submits an uploaded PDF and a drawn signature
 - **THEN** the form is invalid with a message to choose one
+
+#### Scenario: Sentence above the drawing area
+
+- **WHEN** a form that offers online signing is shown
+- **THEN** the sentence naming the party stands above the drawing area and nothing follows below it but the button to clear the drawing
 
 ### Requirement: Signature page
 
@@ -41,33 +51,43 @@ Signing SHALL produce a PDF consisting of the unchanged source pages followed by
 
 ### Requirement: Agreement contract signed online
 
-For kinds with a contract template, the application form and the signed document form SHALL offer online signing next to the upload. Signing SHALL use the contract prefilled with the agreement's data and the signer as representative, as described in `agreement-documents`, on behalf of the organization and with the agreement's contact person function. The result SHALL be the agreement's signed document. Signing after applying SHALL be offered while the agreement is submitted. Kinds without a template SHALL offer only the upload, and the manager forms for entering agreements SHALL NOT offer signing.
+The application form SHALL require online signing, for every kind, and SHALL NOT offer an upload. Signing SHALL use the contract generated from the agreement's data and the kind's contract text with the signer as representative, as described in `agreement-documents`, on behalf of the organization and with the agreement's contact person function. The result SHALL be the agreement's signed document. While the agreement is submitted, members of its organization SHALL be able to sign on the agreement page, which adds a missing signed document or replaces the stored one. The manager forms for entering agreements SHALL NOT offer signing.
 
 #### Scenario: Signed with the application
 
 - **WHEN** a confirmed member applies for a membership with 80 € and the function "Board" and signs online
-- **THEN** the agreement's signed document is the prefilled contract with the amount `80,00` followed by a signature page naming the member, "Board" and the organization
+- **THEN** the agreement's signed document is the generated contract with the amount `80,00` and the kind's contract text, followed by a signature page naming the member, "Board" and the organization
 - **AND** its signing date is today
+
+#### Scenario: Application without signature
+
+- **WHEN** a member submits an application without name and drawing
+- **THEN** the form is invalid and no agreement exists
 
 #### Scenario: Signed later
 
-- **WHEN** a member signs the contract of a submitted agreement without signed document online
+- **WHEN** a member signs the contract of a submitted agreement without signed document on the agreement page
 - **THEN** the agreement has a signed document and signing date as with the application
+
+#### Scenario: Signed again
+
+- **WHEN** a member signs the contract of a submitted agreement that has a signed document
+- **THEN** the newly signed contract replaces the stored one
 
 #### Scenario: Active agreement
 
-- **WHEN** a member opens the signed document form of an active agreement
-- **THEN** it offers only the upload
+- **WHEN** a member opens their active agreement
+- **THEN** the page offers neither signing nor an upload of the contract
 
-#### Scenario: Applied without signing
+#### Scenario: Kind without contract text
 
-- **WHEN** a member applies with neither upload nor signature
-- **THEN** the agreement is created without signed document, as before
+- **WHEN** an application for a kind without contract text is signed
+- **THEN** the signed document is the contract with the agreement's data followed by the signature page
 
-#### Scenario: Kind without template
+#### Scenario: Manager form
 
-- **WHEN** a kind has no contract template
-- **THEN** its application form offers only the upload
+- **WHEN** a manager enters an agreement
+- **THEN** the form offers the upload of a signed PDF and no signature
 
 ### Requirement: SEPA mandate signed online
 
@@ -150,21 +170,36 @@ When the registration document has a current version with a file, the organizati
 
 ### Requirement: Signing by hand stays possible
 
-Every form that offers online signing SHALL keep its upload of a hand-signed PDF. While the agreement is submitted, an upload SHALL replace a stored document, including one signed online.
+The mandate forms and the organization creation form SHALL keep their upload of a hand-signed PDF next to online signing. For agreement contracts the upload SHALL be a manager's: when entering an agreement and, while the agreement is submitted or active, on the agreement page, where it SHALL replace a stored document, including one signed online. Members SHALL NOT upload a contract.
 
-#### Scenario: Upload after online signature
+#### Scenario: Manager uploads after an online signature
 
-- **WHEN** a member uploads a hand-signed contract for a submitted agreement whose contract was signed online
+- **WHEN** a manager within scope uploads a hand-signed contract for a submitted agreement whose contract was signed online
 - **THEN** the agreement's signed document is the uploaded file with the entered signing date
+
+#### Scenario: Member uploads a contract
+
+- **WHEN** a member who is not a manager posts a PDF as contract of their submitted agreement
+- **THEN** the upload is refused and the stored contract is unchanged
+
+#### Scenario: Mandate signed by hand
+
+- **WHEN** a member uploads a hand-signed mandate with its signing date
+- **THEN** the mandate is active with the uploaded file
 
 ### Requirement: Signed documents of decided agreements
 
-Once an agreement is no longer submitted, members of the organization SHALL NOT replace its stored signed contract or a stored signed mandate; only a manager within scope SHALL. Members SHALL still provide a signed contract or signed mandate that is missing. The agreement page SHALL show a stored contract's form collapsed behind a replace action, and only to those who may replace it.
+Once an agreement is no longer submitted, members of the organization SHALL NOT sign or replace its contract, also when none is stored, and SHALL NOT replace a stored signed mandate; only a manager within scope SHALL. Members SHALL still provide a signed mandate that is missing. The agreement page SHALL show a stored contract's form collapsed behind a replace action, and only to those who may replace it.
 
 #### Scenario: Member replaces the contract of an active agreement
 
-- **WHEN** a member uploads a PDF for an active agreement that has a signed contract
-- **THEN** the upload is refused with a message naming the manager, and the stored contract is unchanged
+- **WHEN** a member posts a signature or a PDF for an active agreement that has a signed contract
+- **THEN** it is refused with a message naming the manager, and the stored contract is unchanged
+
+#### Scenario: Member adds a missing contract to an active agreement
+
+- **WHEN** a member posts a signature or a PDF for an active agreement without signed contract
+- **THEN** it is refused and the agreement still has no signed contract
 
 #### Scenario: Manager replaces the contract of an active agreement
 

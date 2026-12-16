@@ -27,6 +27,7 @@ from .models import Agreement
 from .models import Collection
 from .models import SepaMandate
 from .selectors import contract_can_be_signed_online
+from .selectors import contract_can_be_uploaded
 from .selectors import is_confirmed_member
 from .selectors import manager_can_manage_agreement
 from .selectors import manager_can_manage_kind
@@ -202,8 +203,7 @@ def _refuse_duplicate(organization, kind):
 
 
 def agreement_from_application(organization, kind, form, user) -> Agreement:
-    """The unsaved agreement a valid application form describes. Used for
-    submitting and for the contract preview, so both fill the same values."""
+    """The unsaved agreement a valid application form describes."""
     data = form.cleaned_data
     return Agreement(
         organization=organization,
@@ -214,19 +214,18 @@ def agreement_from_application(organization, kind, form, user) -> Agreement:
         end_date=data.get("end_date"),
         contact_person_function=data.get("contact_person_function", ""),
         details=form.details(),
-        signed_document=data.get("signed_document") or None,
-        signed_on=data.get("signed_on"),
         contact_person=user,
     )
 
 
 def _sign_contract(user, agreement: Agreement, signature: Signature) -> None:
-    """Make the prefilled contract, signed for the organization, the
-    agreement's signed document."""
+    """Make the generated contract, signed for the organization, the
+    agreement's signed document. The contract holds the kind's contract text
+    as it stands now."""
     if not contract_can_be_signed_online(user, agreement):
         raise PermissionDenied
     content = append_signature_page(
-        documents.prefilled_contract(agreement, user),
+        documents.render_contract(agreement, user),
         signature,
         document_name=agreement.kind.name,
         on_behalf_of=agreement.organization.name,
@@ -238,7 +237,8 @@ def _sign_contract(user, agreement: Agreement, signature: Signature) -> None:
 
 
 def create_agreement(user, organization, kind, form) -> Agreement:
-    """A confirmed member of an organization applies for a kind."""
+    """A confirmed member of an organization applies for a kind by signing its
+    contract."""
     from .mails import send_agreement_application_emails
 
     if not is_confirmed_member(user, organization):
@@ -252,10 +252,12 @@ def create_agreement(user, organization, kind, form) -> Agreement:
         msg = _("Applications for this kind of agreement are closed.")
         raise AgreementError(msg)
     _refuse_duplicate(organization, kind)
+    if not form.signature:
+        msg = _("Sign the contract to apply.")
+        raise AgreementError(msg)
 
     agreement = agreement_from_application(organization, kind, form, user)
-    if form.signature:
-        _sign_contract(user, agreement, form.signature)
+    _sign_contract(user, agreement, form.signature)
     with transaction.atomic(), set_actor(user):
         agreement.save()
         transaction.on_commit(
@@ -265,15 +267,24 @@ def create_agreement(user, organization, kind, form) -> Agreement:
 
 
 def upload_signed_document(user, agreement: Agreement, form) -> Agreement:
+    """Set the agreement's signed contract: a member of the organization
+    signs online while the agreement is submitted, a manager uploads a PDF
+    that was signed by hand."""
     if not user_can_administer_agreement(user, agreement):
         raise PermissionDenied
     if agreement.status not in (Agreement.Status.SUBMITTED, Agreement.Status.ACTIVE):
         msg = _("The contract of a closed agreement cannot be changed.")
         raise AgreementError(msg)
-    if not user_can_provide_signed_document(user, agreement, agreement.signed_document):
-        msg = _(
-            "The contract of an active agreement can only be replaced by a manager."
-        )
+    if not form.signature and not contract_can_be_uploaded(user, agreement):
+        if agreement.status == Agreement.Status.SUBMITTED:
+            msg = _(
+                "Only a manager can upload a signed contract. Please sign the "
+                "contract online."
+            )
+        else:
+            msg = _(
+                "The contract of an active agreement can only be changed by a manager."
+            )
         raise AgreementError(msg)
 
     with set_actor(user):

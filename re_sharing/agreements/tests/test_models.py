@@ -29,6 +29,16 @@ class AgreementKindModelTest(TestCase):
         assert not kind.is_yearly
         assert str(kind) == kind.name
 
+    def test_contract_text_is_optional(self):
+        without = AgreementKindFactory(contract_text="")
+        kind = AgreementKindFactory(contract_text="<p>The parties agree.</p>")
+
+        without.full_clean()
+        kind.refresh_from_db()
+
+        assert without.contract_text == ""
+        assert kind.contract_text == "<p>The parties agree.</p>"
+
     def test_yearly_kind_requires_collection_month(self):
         kind = MembershipKindFactory.build(collection_month=None)
 

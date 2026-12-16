@@ -6,6 +6,8 @@ Date: 2026-11-17
 
 Accepted
 
+Amended by [31. Contract text](0031-Contract-Text.md): applicants sign agreement contracts online only, on a contract generated from the kind's contract text; the upload of a contract is a manager's.
+
 ## Context
 
 Contracts, SEPA mandates and the registration document reach the platform as uploads: users print a PDF, sign it, scan it and upload it, or paste a picture of their signature onto it. The signature is wanted as a moral hurdle, not as an effort hurdle. The platform already produces the documents to sign: the contract prefilled from the kind's template and the generated mandate.

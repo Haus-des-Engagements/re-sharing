@@ -71,13 +71,7 @@
           {% if agreement.signed_document %}
             <a href="{{ agreement.signed_document.url }}">{% trans "Download" %}</a> ({{ agreement.signed_on }})
           {% else %}
-            {% trans "Not uploaded yet." %}
-          {% endif %}
-          {% if contract_available %}
-            <div class="mt-1">
-              <a class="btn btn-sm btn-outline-primary"
-                 href="{% url 'agreements:contract-document' agreement=agreement.uuid %}">{% trans "Download prefilled contract" %}</a>
-            </div>
+            {% trans "Not signed yet." %}
           {% endif %}
         </td>
       </tr>
@@ -130,21 +124,27 @@
          {% if agreement.signed_document %}class="collapse"{% endif %}>
       {% if agreement.signed_document %}
         <p>
-          {% if upload_form.signature_image %}
+          {% if upload_form.signature_image and upload_form.signed_document %}
             {% trans "Signing again or uploading replaces the stored contract." %}
+          {% elif upload_form.signature_image %}
+            {% trans "Signing again replaces the stored contract." %}
           {% else %}
             {% trans "An upload replaces the stored contract." %}
           {% endif %}
         </p>
       {% else %}
         <h2 class="mt-5">
-          {% if upload_form.signature_image %}
+          {% if upload_form.signature_image and upload_form.signed_document %}
             {% trans "Sign or upload the contract" %}
+          {% elif upload_form.signature_image %}
+            {% trans "Sign the contract" %}
           {% else %}
             {% trans "Upload signed contract" %}
           {% endif %}
         </h2>
-        {% if agreement.kind.intro_text %}<div class="mb-3">{{ agreement.kind.intro_text|safe }}</div>{% endif %}
+      {% endif %}
+      {% if upload_form.signature_image and agreement.kind.contract_text %}
+        <div class="card card-body mb-3" id="kind-contract">{{ agreement.kind.contract_text|safe }}</div>
       {% endif %}
       <form method="post"
             enctype="multipart/form-data"
@@ -152,8 +152,10 @@
         {% csrf_token %}
         {{ upload_form|crispy }}
         <button type="submit" class="btn btn-primary">
-          {% if upload_form.signature_image %}
+          {% if upload_form.signature_image and upload_form.signed_document %}
             {% trans "Sign or upload" %}
+          {% elif upload_form.signature_image %}
+            {% trans "Sign" %}
           {% else %}
             {% trans "Upload" %}
           {% endif %}

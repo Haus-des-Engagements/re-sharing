@@ -31,13 +31,13 @@ from re_sharing.agreements.tests.factories import VALID_IBAN
 from re_sharing.agreements.tests.factories import AgreementFactory
 from re_sharing.agreements.tests.factories import MembershipKindFactory
 from re_sharing.agreements.tests.factories import SepaMandateFactory
-from re_sharing.agreements.tests.factories import fillable_pdf
 from re_sharing.agreements.tests.factories import pdf_file
 from re_sharing.agreements.tests.helpers import make_admin
 from re_sharing.agreements.tests.helpers import make_booker
 from re_sharing.agreements.tests.helpers import make_manager
 from re_sharing.organizations.models import Organization
 from re_sharing.organizations.tests.factories import OrganizationFactory
+from re_sharing.providers.tests.factories import ManagerFactory
 from re_sharing.utils.tests.helpers import readable_pdf_file
 from re_sharing.utils.tests.helpers import signature_data
 
@@ -52,12 +52,12 @@ APPLICATION = {
     "contact_person_function": "Board",
 }
 BANK_DATA = {"account_holder": "Example e.V.", "iban": VALID_IBAN}
-TEMPLATE_FIELDS = ("organization_name", "representative_name", "amount")
+CONTRACT_TEXT = "<p>The parties agree on the terms.</p>"
 
 
-def _kind_with_template(**kwargs):
+def _kind(**kwargs):
     return MembershipKindFactory(
-        name="Membership", contract_template=fillable_pdf(TEMPLATE_FIELDS), **kwargs
+        name="Membership", contract_text=CONTRACT_TEXT, **kwargs
     )
 
 
@@ -102,25 +102,20 @@ def _upload_form(file=None):
 
 class SigningFormsTest(TestCase):
     def setUp(self):
-        self.kind = _kind_with_template()
+        self.kind = _kind()
 
-    def test_application_form_offers_signing_for_a_kind_with_template(self):
+    def test_application_form_ends_with_the_signature(self):
         form = ApplicationForm(kind=self.kind, signing_for="Example Organization")
 
         assert list(form.fields)[-2:] == ["signature_name", "signature_image"]
-        assert "Example Organization" in form.fields["signature_image"].help_text
+        description = form.fields["signature_image"].widget.description
+        assert "Example Organization" in description
 
-    def test_application_form_without_template_offers_only_the_upload(self):
-        form = ApplicationForm(kind=MembershipKindFactory(), signing_for="Example")
-
-        assert "signature_image" not in form.fields
-        assert "signed_document" in form.fields
-
-    def test_manager_forms_never_offer_signing(self):
+    def test_manager_forms_offer_no_signature(self):
         agreement = AgreementFactory(kind=self.kind)
 
-        create = ManagerAgreementForm(kind=self.kind, signing_for="Example")
-        edit = ManagerAgreementEditForm(agreement=agreement, signing_for="Example")
+        create = ManagerAgreementForm(kind=self.kind)
+        edit = ManagerAgreementEditForm(agreement=agreement)
 
         assert "signature_image" not in create.fields
         assert "signature_image" not in edit.fields
@@ -160,6 +155,33 @@ class SigningFormsTest(TestCase):
 
         assert form.is_valid(), form.errors
 
+    def test_contract_form_without_upload_requires_the_signature(self):
+        form = SignedDocumentForm(data={}, signing_for="Example", offers_upload=False)
+
+        assert "signed_document" not in form.fields
+        assert "signed_on" not in form.fields
+        assert not form.is_valid()
+        assert form.errors["signature_image"] == ["Draw your signature."]
+
+    def test_contract_form_without_upload_ignores_a_posted_file(self):
+        form = SignedDocumentForm(
+            data={"signed_on": "2027-02-01", **signature_data()},
+            files={"signed_document": pdf_file()},
+            signing_for="Example",
+            offers_upload=False,
+        )
+
+        assert form.is_valid(), form.errors
+        assert form.signature is not None
+        assert "signed_document" not in form.cleaned_data
+
+    def test_contract_form_that_offers_nothing(self):
+        form = SignedDocumentForm(data=signature_data(), offers_upload=False)
+
+        assert not form.fields
+        assert form.is_valid()
+        assert form.signature is None
+
     def test_decision_form_takes_a_signature_only_when_countersigning(self):
         assert "signature_image" not in DecisionForm().fields
         assert "signature_image" in DecisionForm(signing_for="Example").fields
@@ -172,7 +194,7 @@ class SigningFormsTest(TestCase):
 
 class SignContractTest(TestCase):
     def setUp(self):
-        self.kind = _kind_with_template()
+        self.kind = _kind()
         self.organization = OrganizationFactory(
             name="Example Organization", status=Organization.Status.CONFIRMED
         )
@@ -189,10 +211,14 @@ class SignContractTest(TestCase):
         contract = _stored(agreement.signed_document)
         expected_pages = 2
         assert len(contract.pages) == expected_pages
-        fields = contract.get_fields()
-        assert fields["amount"]["/V"] == "80,00"
-        assert fields["organization_name"]["/V"] == "Example Organization"
-        assert fields["representative_name"]["/V"] == self.member.get_full_name()
+        first = contract.pages[0].extract_text()
+        for expected in (
+            "80,00",
+            "Example Organization",
+            self.member.get_full_name(),
+            "The parties agree on the terms.",
+        ):
+            assert expected in first
         page = contract.pages[-1].extract_text()
         for expected in (
             "Membership",
@@ -203,17 +229,13 @@ class SignContractTest(TestCase):
         ):
             assert expected in page
 
-    def test_applied_without_upload_or_signature(self):
-        form = _valid(
-            ApplicationForm(
-                data=APPLICATION, kind=self.kind, signing_for=self.organization.name
-            )
+    def test_application_without_signature_is_not_valid(self):
+        form = ApplicationForm(
+            data=APPLICATION, kind=self.kind, signing_for=self.organization.name
         )
 
-        agreement = create_agreement(self.member, self.organization, self.kind, form)
-
-        assert not agreement.signed_document
-        assert agreement.signed_on is None
+        assert not form.is_valid()
+        assert form.signature is None
 
     def test_signed_later(self):
         agreement = AgreementFactory(kind=self.kind, organization=self.organization)
@@ -226,20 +248,58 @@ class SignContractTest(TestCase):
         assert agreement.signed_on == timezone.localdate()
         assert "Ada Example" in _last_page(agreement.signed_document)
 
-    def test_upload_replaces_a_contract_signed_online(self):
+    def test_signing_again_replaces_the_stored_contract(self):
+        agreement = AgreementFactory(kind=self.kind, organization=self.organization)
+        upload_signed_document(
+            self.member, agreement, _signature_form(self.organization)
+        )
+        before = agreement.signed_document.name
+
+        upload_signed_document(
+            self.member,
+            agreement,
+            _signature_form(self.organization, name="Grace Example"),
+        )
+
+        agreement.refresh_from_db()
+        assert agreement.signed_document.name != before
+        contract = _stored(agreement.signed_document)
+        expected_pages = 2
+        assert len(contract.pages) == expected_pages
+        assert "Grace Example" in contract.pages[-1].extract_text()
+
+    def test_manager_upload_replaces_a_contract_signed_online(self):
         agreement = AgreementFactory(kind=self.kind, organization=self.organization)
         upload_signed_document(
             self.member, agreement, _signature_form(self.organization)
         )
 
         upload_signed_document(
-            self.member, agreement, _upload_form(readable_pdf_file(pages=3))
+            make_manager(), agreement, _upload_form(readable_pdf_file(pages=3))
         )
 
         agreement.refresh_from_db()
         assert agreement.signed_on == date(2027, 2, 1)
         expected_pages = 3
         assert len(_stored(agreement.signed_document).pages) == expected_pages
+
+    def test_member_who_is_manager_may_sign_or_upload_but_not_both(self):
+        ManagerFactory(user=self.member)
+        signed = AgreementFactory(kind=self.kind, organization=self.organization)
+        uploaded = AgreementFactory(organization=self.organization)
+        both = SignedDocumentForm(
+            data={"signed_on": "2027-02-01", **signature_data()},
+            files={"signed_document": pdf_file()},
+            signing_for=self.organization.name,
+        )
+
+        upload_signed_document(self.member, signed, _signature_form(self.organization))
+        upload_signed_document(self.member, uploaded, _upload_form())
+
+        assert "Ada Example" in _last_page(signed.signed_document)
+        assert uploaded.signed_on == date(2027, 2, 1)
+        assert not both.is_valid()
+        assert "not both" in both.non_field_errors()[0]
 
     def test_manager_cannot_sign_for_the_organization(self):
         agreement = AgreementFactory(kind=self.kind, organization=self.organization)
@@ -263,18 +323,24 @@ class SignContractTest(TestCase):
                 self.member, agreement, _signature_form(self.organization)
             )
 
-    def test_kind_without_template_cannot_be_signed_online(self):
-        agreement = AgreementFactory(organization=self.organization)
+    def test_kind_without_contract_text_is_signed_on_its_data(self):
+        kind = MembershipKindFactory(contract_text="")
+        agreement = AgreementFactory(kind=kind, organization=self.organization)
 
-        with pytest.raises(PermissionDenied):
-            upload_signed_document(
-                self.member, agreement, _signature_form(self.organization)
-            )
+        upload_signed_document(
+            self.member, agreement, _signature_form(self.organization)
+        )
+
+        agreement.refresh_from_db()
+        contract = _stored(agreement.signed_document)
+        expected_pages = 2
+        assert len(contract.pages) == expected_pages
+        assert "Example Organization" in contract.pages[0].extract_text()
 
 
 class SignContractViewTest(TestCase):
     def setUp(self):
-        self.kind = _kind_with_template()
+        self.kind = _kind()
         self.organization = OrganizationFactory(status=Organization.Status.CONFIRMED)
         self.member = make_admin(self.organization)
         self.client.force_login(self.member)
@@ -315,11 +381,23 @@ class SignContractViewTest(TestCase):
         assert "Ada Example" in _last_page(agreement.signed_document)
         assert "Your application was submitted." in response.content.decode()
 
-    def test_agreement_page_offers_signing_while_submitted(self):
+    def test_member_signs_on_the_agreement_page_while_submitted(self):
         content = self.client.get(self._agreement().get_absolute_url()).content.decode()
 
+        assert "Sign the contract" in content
         assert 'name="signature_image"' in content
-        assert "Sign or upload the contract" in content
+        assert 'name="signed_document"' not in content
+        assert 'name="signed_on"' not in content
+
+    def test_contract_text_stands_above_the_pad(self):
+        content = self.client.get(self._agreement().get_absolute_url()).content.decode()
+
+        positions = [
+            content.index("The parties agree on the terms."),
+            content.index("may sign it on behalf of"),
+            content.index("<canvas"),
+        ]
+        assert positions == sorted(positions)
 
     def test_open_form_while_the_contract_is_missing(self):
         content = self.client.get(self._agreement().get_absolute_url()).content.decode()
@@ -336,9 +414,10 @@ class SignContractViewTest(TestCase):
         assert "Replace the contract" in content
         assert 'data-bs-target="#contract-form"' in content
         assert 'class="collapse"' in content
-        assert "Signing again or uploading replaces the stored contract." in content
-        assert "Sign or upload the contract" not in content
+        assert "Signing again replaces the stored contract." in content
+        assert "The parties agree on the terms." in content
         assert 'name="signature_image"' in content
+        assert 'name="signed_document"' not in content
 
     def test_manager_replaces_by_upload_only(self):
         agreement = self._agreement(with_signed_document=True)
@@ -348,29 +427,49 @@ class SignContractViewTest(TestCase):
 
         assert "An upload replaces the stored contract." in content
         assert 'name="signature_image"' not in content
+        assert "The parties agree on the terms." not in content
 
-    def test_active_agreement_offers_only_the_upload(self):
-        agreement = self._agreement(status=Agreement.Status.ACTIVE)
+    def test_member_of_an_active_agreement_sees_no_contract_form(self):
+        for stored in [False, True]:
+            agreement = self._agreement(
+                status=Agreement.Status.ACTIVE, with_signed_document=stored
+            )
 
-        content = self.client.get(agreement.get_absolute_url()).content.decode()
+            content = self.client.get(agreement.get_absolute_url()).content.decode()
 
-        assert 'name="signature_image"' not in content
-        assert 'name="signed_document"' in content
-
-    def test_kind_without_template_offers_only_the_upload(self):
-        agreement = AgreementFactory(organization=self.organization)
-
-        content = self.client.get(agreement.get_absolute_url()).content.decode()
-
-        assert 'name="signature_image"' not in content
+            assert 'id="contract-form"' not in content
+            assert 'name="signature_image"' not in content
+            assert 'name="signed_document"' not in content
+            agreement.delete()
 
     def test_manager_is_offered_only_the_upload(self):
         self.client.force_login(make_manager())
 
         content = self.client.get(self._agreement().get_absolute_url()).content.decode()
 
+        assert "Upload signed contract" in content
         assert 'name="signed_document"' in content
+        assert 'name="signed_on"' in content
         assert 'name="signature_image"' not in content
+
+    def test_member_who_is_manager_is_offered_both(self):
+        ManagerFactory(user=self.member)
+
+        content = self.client.get(self._agreement().get_absolute_url()).content.decode()
+
+        assert "Sign or upload the contract" in content
+        assert 'name="signed_document"' in content
+        assert 'name="signature_image"' in content
+
+    def test_no_download_of_an_unsigned_contract(self):
+        agreement = self._agreement()
+        pages = [self.client.get(agreement.get_absolute_url()).content.decode()]
+        self.client.force_login(make_manager())
+        pages.append(self.client.get(agreement.get_absolute_url()).content.decode())
+
+        for content in pages:
+            assert "prefilled" not in content
+            assert "Not signed yet." in content
 
     def test_sign_later(self):
         agreement = self._agreement()
@@ -381,7 +480,18 @@ class SignContractViewTest(TestCase):
 
         agreement.refresh_from_db()
         assert agreement.signed_document
+        assert agreement.signed_on == timezone.localdate()
         assert "The contract was signed." in response.content.decode()
+
+    def test_sign_again(self):
+        agreement = self._agreement(with_signed_document=True)
+        before = agreement.signed_document.name
+
+        self.client.post(self._upload_url(agreement), signature_data("Grace Example"))
+
+        agreement.refresh_from_db()
+        assert agreement.signed_document.name != before
+        assert "Grace Example" in _last_page(agreement.signed_document)
 
     def test_unreadable_drawing_signs_nothing(self):
         agreement = self._agreement()
@@ -396,7 +506,7 @@ class SignContractViewTest(TestCase):
         assert not agreement.signed_document
         assert "could not be read" in response.content.decode()
 
-    def test_upload_still_works(self):
+    def test_file_posted_by_a_member_is_not_stored(self):
         agreement = self._agreement()
 
         response = self.client.post(
@@ -406,8 +516,48 @@ class SignContractViewTest(TestCase):
         )
 
         agreement.refresh_from_db()
-        assert agreement.signed_on == date(2027, 2, 1)
-        assert "The signed contract was uploaded." in response.content.decode()
+        assert not agreement.signed_document
+        assert agreement.signed_on is None
+        assert "Draw your signature." in response.content.decode()
+
+    def test_signature_posted_to_an_active_agreement_is_refused(self):
+        agreement = self._agreement(status=Agreement.Status.ACTIVE)
+
+        response = self.client.post(
+            self._upload_url(agreement), signature_data(), follow=True
+        )
+
+        agreement.refresh_from_db()
+        assert not agreement.signed_document
+        assert "can only be changed by a manager" in response.content.decode()
+
+    def test_manager_uploads(self):
+        self.client.force_login(make_manager())
+        for status in [Agreement.Status.SUBMITTED, Agreement.Status.ACTIVE]:
+            agreement = self._agreement(status=status)
+
+            response = self.client.post(
+                self._upload_url(agreement),
+                {"signed_on": "2027-02-01", "signed_document": pdf_file()},
+                follow=True,
+            )
+
+            agreement.refresh_from_db()
+            assert agreement.signed_on == date(2027, 2, 1)
+            assert "The signed contract was uploaded." in response.content.decode()
+            agreement.delete()
+
+    def test_signature_posted_by_a_manager_is_ignored(self):
+        agreement = self._agreement()
+        self.client.force_login(make_manager())
+
+        response = self.client.post(
+            self._upload_url(agreement), signature_data(), follow=True
+        )
+
+        agreement.refresh_from_db()
+        assert not agreement.signed_document
+        assert "Upload the signed PDF." in response.content.decode()
 
 
 # =============================================================================
@@ -621,7 +771,7 @@ def _countersignature(name="Maxi Director"):
 @override_settings(PRE_NOTIFICATION_DAYS=14, **CREDITOR)
 class CountersignOnApprovalTest(TestCase):
     def setUp(self):
-        self.kind = _kind_with_template(requires_countersignature=True)
+        self.kind = _kind(requires_countersignature=True)
         self.agreement = AgreementFactory(kind=self.kind)
         self.agreement.signed_document = readable_pdf_file(pages=2)
         self.agreement.signed_on = date(2027, 3, 1)
@@ -761,7 +911,7 @@ class CountersignOnApprovalTest(TestCase):
 @override_settings(PRE_NOTIFICATION_DAYS=14, **CREDITOR)
 class CountersignViewTest(TestCase):
     def setUp(self):
-        self.kind = _kind_with_template(requires_countersignature=True)
+        self.kind = _kind(requires_countersignature=True)
         self.agreement = AgreementFactory(kind=self.kind)
         self.agreement.signed_document = readable_pdf_file()
         self.agreement.signed_on = date(2027, 3, 1)
@@ -887,7 +1037,7 @@ class ReplaceSignedDocumentsTest(TestCase):
         with pytest.raises(AgreementError) as refused:
             upload_signed_document(self.member, self.agreement, _upload_form())
 
-        assert "only be replaced by a manager" in refused.value.message
+        assert "can only be changed by a manager" in refused.value.message
         assert self._contract_name() == before
 
     def test_manager_replaces_the_contract_of_an_active_agreement(self):
@@ -897,23 +1047,30 @@ class ReplaceSignedDocumentsTest(TestCase):
 
         assert self._contract_name() != before
 
-    def test_member_adds_a_missing_contract_to_an_active_agreement(self):
+    def test_member_cannot_add_a_missing_contract_to_an_active_agreement(self):
+        organization = self.agreement.organization
         agreement = AgreementFactory(
-            status=Agreement.Status.ACTIVE, organization=self.agreement.organization
+            status=Agreement.Status.ACTIVE, organization=organization
         )
 
-        upload_signed_document(self.member, agreement, _upload_form())
+        with pytest.raises(AgreementError):
+            upload_signed_document(self.member, agreement, _upload_form())
+        with pytest.raises(PermissionDenied):
+            upload_signed_document(
+                self.member, agreement, _signature_form(organization)
+            )
 
         agreement.refresh_from_db()
-        assert agreement.signed_document
+        assert not agreement.signed_document
 
     def test_member_replaces_the_contract_while_submitted(self):
+        organization = self.agreement.organization
         agreement = AgreementFactory(
-            organization=self.agreement.organization, with_signed_document=True
+            organization=organization, with_signed_document=True
         )
         before = agreement.signed_document.name
 
-        upload_signed_document(self.member, agreement, _upload_form())
+        upload_signed_document(self.member, agreement, _signature_form(organization))
 
         agreement.refresh_from_db()
         assert agreement.signed_document.name != before
@@ -985,4 +1142,4 @@ class ReplaceSignedDocumentsTest(TestCase):
             url, {"signed_on": "2027-02-01", "signed_document": pdf_file()}, follow=True
         )
 
-        assert "only be replaced by a manager" in response.content.decode()
+        assert "can only be changed by a manager" in response.content.decode()

@@ -256,6 +256,28 @@ class AdminDeleteRulesTest(TestCase):
         assert status(with_collection) == HTTPStatus.FORBIDDEN
 
 
+class ContractTextAdminTest(TestCase):
+    def setUp(self):
+        self.client.force_login(UserFactory(is_staff=True, is_superuser=True))
+
+    def test_contract_text_follows_intro_text(self):
+        kind = MembershipKindFactory(contract_text="<p>The parties agree.</p>")
+        url = reverse("admin:agreements_agreementkind_change", args=[kind.id])
+
+        page = self.client.get(url).content.decode()
+
+        assert "The parties agree." in page
+        assert page.index('name="intro_text"') < page.index('name="contract_text"')
+
+    def test_intro_text_no_longer_points_to_the_template(self):
+        url = reverse("admin:agreements_agreementkind_add")
+
+        page = self.client.get(url).content.decode()
+
+        assert "uploaded as contract template" not in page
+        assert "not part of the contract" in page
+
+
 class ContractTemplateAdminTest(TestCase):
     def setUp(self):
         self.client.force_login(UserFactory(is_staff=True, is_superuser=True))

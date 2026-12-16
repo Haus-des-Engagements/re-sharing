@@ -161,9 +161,18 @@ class AgreementKind(TimeStampedModel):
         _("Intro text"),
         blank=True,
         help_text=_(
-            "Shown on the application page, for example what applicants should "
-            "know before applying. The contract itself is uploaded as contract "
-            "template."
+            "Shown at the top of the application page, for example what "
+            "applicants should know before applying. It is not part of the "
+            "contract."
+        ),
+    )
+    contract_text = HTMLField(
+        _("Contract text"),
+        blank=True,
+        help_text=_(
+            "The contract. Shown on the application page below the intro text "
+            "and written into the signed PDF below the agreement's data, as it "
+            "stands when the applicant signs."
         ),
     )
     contract_template = FileField(

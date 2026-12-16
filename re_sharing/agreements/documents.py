@@ -1,20 +1,38 @@
-"""Documents prefilled from agreement data: the kind's fillable contract
-template and the generated SEPA mandate. Both are rendered on request and
-never stored. Their text is German, like the contracts themselves."""
+"""Documents made from agreement data: the contract generated from the kind's
+contract text, the kind's fillable contract template and the generated SEPA
+mandate. Their text is German, like the contracts themselves."""
 
+import re
+from dataclasses import dataclass
+from dataclasses import field
 from datetime import date
 from decimal import Decimal
+from html.parser import HTMLParser
 from io import BytesIO
+from xml.sax.saxutils import escape
 
 from django.conf import settings
 from pypdf import PdfReader
 from pypdf import PdfWriter
+from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen import canvas
+from reportlab.platypus import ListFlowable
+from reportlab.platypus import Paragraph
+from reportlab.platypus import SimpleDocTemplate
+from reportlab.platypus import Spacer
+from reportlab.platypus import Table
+from reportlab.platypus import TableStyle
 
+from .fields import detail_items
 from .fields import to_python
+
+MARGIN = 20 * mm
+WIDTH, HEIGHT = A4
+TEXT_WIDTH = WIDTH - 2 * MARGIN
 
 CHECKBOX_FIELDS = frozenset({"represented_by_person"})
 
@@ -44,6 +62,263 @@ def _format_detail(value) -> str:
 def organization_address(organization) -> str:
     street = organization.street_and_housenb
     return f"{street}, {organization.zip_code} {organization.city}"
+
+
+# =============================================================================
+# Contract text
+# =============================================================================
+
+INLINE_TAGS = {"strong": "b", "b": "b", "em": "i", "i": "i"}
+LIST_TAGS = frozenset({"ul", "ol"})
+BLOCK_TAGS = frozenset(
+    {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "tr"}
+)
+SKIPPED_TAGS = frozenset({"script", "style"})
+WHITESPACE = re.compile(r"[ \t\r\n\f]+")
+
+
+@dataclass
+class RichList:
+    """A list of the contract text. Each item is a list of blocks."""
+
+    ordered: bool
+    items: list = field(default_factory=list)
+
+
+class _RichTextParser(HTMLParser):
+    """Reads what the rich text editor writes: paragraphs, line breaks, bold,
+    italics, lists and links. Other tags are dropped and their text kept."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.blocks = []
+        # Block lists being filled, the innermost last: the text itself and
+        # the items of the lists that are open.
+        self._targets = [self.blocks]
+        # Open lists, each with whether one of its items is open.
+        self._lists = []
+        self._inline = []
+        self._open = []
+        self._has_text = False
+        self._link = None
+        self._skipping = 0
+
+    def flush(self):
+        """End the paragraph that is being read."""
+        for name in reversed(self._open):
+            self._inline.append(f"</{name}>")
+        markup = "".join(self._inline).strip()
+        if self._has_text:
+            self._targets[-1].append(markup)
+        self._inline, self._open = [], []
+        self._has_text, self._link = False, None
+
+    def _close_item(self):
+        if self._lists and self._lists[-1][1]:
+            self._targets.pop()
+            self._lists[-1][1] = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in SKIPPED_TAGS:
+            self._skipping += 1
+        elif tag in INLINE_TAGS:
+            self._inline.append(f"<{INLINE_TAGS[tag]}>")
+            self._open.append(INLINE_TAGS[tag])
+        elif tag == "br":
+            self._inline.append("<br/>")
+        elif tag == "a":
+            self._link = (dict(attrs).get("href") or "", [])
+        elif tag in LIST_TAGS:
+            self.flush()
+            rich_list = RichList(ordered=tag == "ol")
+            self._targets[-1].append(rich_list)
+            self._lists.append([rich_list, False])
+        elif tag == "li":
+            self.flush()
+            if self._lists:
+                self._close_item()
+                item = []
+                self._lists[-1][0].items.append(item)
+                self._lists[-1][1] = True
+                self._targets.append(item)
+        elif tag in BLOCK_TAGS:
+            self.flush()
+
+    def handle_endtag(self, tag):
+        if tag in SKIPPED_TAGS:
+            self._skipping = max(self._skipping - 1, 0)
+        elif tag in INLINE_TAGS:
+            self._close_inline(INLINE_TAGS[tag])
+        elif tag == "a":
+            self._close_link()
+        elif tag in LIST_TAGS:
+            self.flush()
+            if self._lists:
+                self._close_item()
+                self._lists.pop()
+        elif tag == "li":
+            self.flush()
+            self._close_item()
+        elif tag in BLOCK_TAGS:
+            self.flush()
+
+    def _close_inline(self, name):
+        """Close ``name`` and what was opened inside it and not closed."""
+        if name not in self._open:
+            return
+        while True:
+            closed = self._open.pop()
+            self._inline.append(f"</{closed}>")
+            if closed == name:
+                return
+
+    def _close_link(self):
+        """The address follows the link's text, unless that shows it."""
+        if self._link is None:
+            return
+        href, pieces = self._link
+        self._link = None
+        address = href.removeprefix("mailto:")
+        if address and address != "".join(pieces).strip():
+            self._inline.append(f" ({escape(address)})")
+
+    def handle_data(self, data):
+        if self._skipping:
+            return
+        text = WHITESPACE.sub(" ", data)
+        if text.strip():
+            self._has_text = True
+        elif not self._inline:
+            return
+        self._inline.append(escape(text))
+        if self._link is not None:
+            self._link[1].append(text)
+
+
+def parse_rich_text(html: str) -> list:
+    """The blocks of a rich text: paragraphs as reportlab markup, and lists."""
+    parser = _RichTextParser()
+    parser.feed(html or "")
+    parser.close()
+    parser.flush()
+    return parser.blocks
+
+
+# =============================================================================
+# Generated contract
+# =============================================================================
+
+INTERVALS = {"yearly": "jährlich", "monthly": "monatlich"}
+LABEL_WIDTH = 50 * mm
+
+TITLE_STYLE = ParagraphStyle(
+    "ContractTitle", fontName="Helvetica-Bold", fontSize=16, leading=20, spaceAfter=10
+)
+LABEL_STYLE = ParagraphStyle("ContractLabel", fontName="Helvetica", fontSize=9)
+VALUE_STYLE = ParagraphStyle(
+    "ContractValue", fontName="Helvetica", fontSize=11, leading=14
+)
+BODY_STYLE = ParagraphStyle(
+    "ContractBody", fontName="Helvetica", fontSize=10, leading=14, spaceAfter=6
+)
+
+
+def contract_rows(agreement, person) -> list[tuple[str, str]]:
+    """The agreement's data as label and value. ``person`` signs as the
+    organization's representative. Values that are not set are left out."""
+    organization = agreement.organization
+    kind = agreement.kind
+    interval = INTERVALS.get(kind.billing_interval, kind.billing_interval)
+    deposit = agreement.deposit_amount
+    rows = [
+        ("Organisation", organization.name),
+        ("Anschrift", organization_address(organization)),
+        ("E-Mail", organization.email),
+        ("Telefon", organization.phone),
+        ("Vertreten durch", person.get_full_name()),
+        ("Funktion", agreement.contact_person_function),
+        ("E-Mail der Vertretung", person.email),
+        ("Betrag", f"{format_money(agreement.amount)} € ({interval})"),
+        ("Beginn", format_date(agreement.start_date)),
+        ("Ende", format_date(agreement.end_date)),
+        ("Kaution", f"{format_money(deposit)} €" if deposit else ""),
+    ]
+    rows += [(label, _format_detail(value)) for label, value in detail_items(agreement)]
+    return [(label, value) for label, value in rows if value]
+
+
+def _data_table(rows) -> Table:
+    cells = [
+        [Paragraph(escape(label), LABEL_STYLE), Paragraph(escape(value), VALUE_STYLE)]
+        for label, value in rows
+    ]
+    table = Table(cells, colWidths=[LABEL_WIDTH, TEXT_WIDTH - LABEL_WIDTH])
+    table.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("LINEBELOW", (1, 0), (1, -1), 0.4, colors.black),
+            ]
+        )
+    )
+    return table
+
+
+def _flowables(blocks) -> list:
+    flowables = []
+    for block in blocks:
+        if not isinstance(block, RichList):
+            flowables.append(Paragraph(block, BODY_STYLE))
+        elif block.items:
+            # An item without content still counts in a numbered list.
+            items = [
+                _flowables(item) or [Paragraph("", BODY_STYLE)] for item in block.items
+            ]
+            flowables.append(
+                ListFlowable(
+                    items,
+                    bulletType="1" if block.ordered else "bullet",
+                    start=None if block.ordered else "•",
+                    bulletFormat="%s." if block.ordered else None,
+                    bulletFontName="Helvetica",
+                    bulletFontSize=10,
+                    leftIndent=14,
+                )
+            )
+    return flowables
+
+
+def _page_number(pdf, document):
+    pdf.saveState()
+    pdf.setFont("Helvetica", 8)
+    pdf.drawRightString(WIDTH - MARGIN, 12 * mm, f"Seite {document.page}")
+    pdf.restoreState()
+
+
+def render_contract(agreement, person) -> bytes:
+    """The contract an online signature is made on: the kind's name, the
+    agreement's data and the kind's contract text as it stands now. Also for
+    an agreement that is not saved yet."""
+    kind = agreement.kind
+    output = BytesIO()
+    document = SimpleDocTemplate(
+        output,
+        pagesize=A4,
+        leftMargin=MARGIN,
+        rightMargin=MARGIN,
+        topMargin=MARGIN,
+        bottomMargin=MARGIN,
+        title=kind.name,
+    )
+    story = [
+        Paragraph(escape(kind.name), TITLE_STYLE),
+        _data_table(contract_rows(agreement, person)),
+        Spacer(1, 8 * mm),
+        *_flowables(parse_rich_text(kind.contract_text)),
+    ]
+    document.build(story, onFirstPage=_page_number, onLaterPages=_page_number)
+    return output.getvalue()
 
 
 # =============================================================================
@@ -152,10 +427,6 @@ def prefilled_contract(agreement, person) -> bytes:
 # =============================================================================
 # SEPA mandate
 # =============================================================================
-
-MARGIN = 20 * mm
-WIDTH, HEIGHT = A4
-TEXT_WIDTH = WIDTH - 2 * MARGIN
 
 
 def _grouped_iban(iban: str) -> str:

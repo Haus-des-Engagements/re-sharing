@@ -3433,11 +3433,8 @@ msgstr "Das Mandat wurde gespeichert."
 msgid "The SEPA file was created."
 msgstr "Die SEPA-Datei wurde erstellt."
 
-msgid "Download the contract, sign it and upload it here. You can also upload it later from the agreement page."
-msgstr "Lade den Vertrag herunter, unterschreibe ihn und lade ihn hier hoch. Du kannst ihn auch später auf der Seite der Vereinbarung hochladen."
-
-msgid "Submit application"
-msgstr "Antrag einreichen"
+msgid "Sign and submit application"
+msgstr "Unterschreiben und Antrag einreichen"
 
 msgid "Apply for %(kind)s"
 msgstr "%(kind)s beantragen"
@@ -3805,9 +3802,6 @@ msgstr "Ansprechperson"
 msgid "Applied for the agreement and is named in the contract."
 msgstr "Hat die Vereinbarung beantragt und wird im Vertrag genannt."
 
-msgid "Your application was submitted. Sign the contract below, or download the prefilled contract, sign it and upload it."
-msgstr "Dein Antrag wurde eingereicht. Unterschreibe den Vertrag unten, oder lade den vorausgefüllten Vertrag herunter, unterschreibe ihn und lade ihn hoch."
-
 msgid "Fields of the contract template"
 msgstr "Felder der Vertragsvorlage"
 
@@ -3832,17 +3826,14 @@ msgstr "Lade das Mandat herunter, das Mandatsreferenz und Bankdaten bereits enth
 msgid "Download the mandate"
 msgstr "Mandat herunterladen"
 
-msgid "Download prefilled contract"
-msgstr "Vorausgefüllten Vertrag herunterladen"
+msgid "Shown at the top of the application page, for example what applicants should know before applying. It is not part of the contract."
+msgstr "Wird oben auf der Antragsseite angezeigt, zum Beispiel was Antragstellende vorher wissen sollten. Gehört nicht zum Vertrag."
 
-msgid "Shown on the application page, for example what applicants should know before applying. The contract itself is uploaded as contract template."
-msgstr "Wird auf der Antragsseite angezeigt, zum Beispiel was Antragstellende vorher wissen sollten. Der Vertrag selbst wird als Vertragsvorlage hochgeladen."
+msgid "Fill in the form and sign at the end. Your signature is made on the values you submit."
+msgstr "Fülle das Formular aus und unterschreibe am Ende. Deine Unterschrift gilt für die Angaben, die du absendest."
 
-msgid "Fill in the form and download the prefilled contract to read it. Sign it online at the end of the form, or print it, sign it and upload it. Both are also possible later from the agreement page."
-msgstr "Fülle das Formular aus und lade den vorausgefüllten Vertrag herunter, um ihn zu lesen. Unterschreibe ihn online am Ende des Formulars, oder drucke ihn aus, unterschreibe ihn und lade ihn hoch. Beides geht auch später auf der Seite der Vereinbarung."
-
-msgid "If you change any values after downloading, download the contract again before signing. An online signature is made on the contract with the values you submit."
-msgstr "Wenn du nach dem Herunterladen Angaben änderst, lade den Vertrag vor dem Unterschreiben erneut herunter. Eine Online-Unterschrift gilt für den Vertrag mit den Angaben, die du absendest."
+msgid "Read the contract, fill in the form and sign at the end. Your signature is made on the contract with the values you submit."
+msgstr "Lies den Vertrag, fülle das Formular aus und unterschreibe am Ende. Deine Unterschrift gilt für den Vertrag mit den Angaben, die du absendest."
 
 msgid "Enter the bank details and download the prefilled mandate. Sign it and upload it here before saving, or save first and sign later from the mandate page."
 msgstr "Gib die Bankdaten ein und lade das vorausgefüllte Mandat herunter. Unterschreibe es und lade es vor dem Speichern hier hoch, oder speichere zuerst und unterschreibe später auf der Seite des Mandats."
@@ -3987,8 +3978,8 @@ msgid "Your signature"
 msgstr "Deine Unterschrift"
 
 #, python-format
-msgid "Draw with the mouse or your finger. By signing I confirm that I have read the document and may sign it on behalf of %(party)s."
-msgstr "Zeichne mit der Maus oder dem Finger. Mit meiner Unterschrift bestätige ich, dass ich das Dokument gelesen habe und es für %(party)s unterzeichnen darf."
+msgid "Draw with the mouse or your finger. By signing I confirm that I agree to the content of the document and may sign it on behalf of %(party)s."
+msgstr "Zeichne mit der Maus oder dem Finger. Mit meiner Unterschrift bestätige ich, dass ich dem Inhalt des Dokuments zustimme und es für %(party)s unterzeichnen darf."
 
 msgid "Type your name to sign."
 msgstr "Tippe deinen Namen ein, um zu unterschreiben."
@@ -4065,8 +4056,8 @@ msgstr "Eine neue Unterschrift oder ein Upload ersetzt den gespeicherten Vertrag
 msgid "An upload replaces the stored contract."
 msgstr "Ein Upload ersetzt den gespeicherten Vertrag."
 
-msgid "The contract of an active agreement can only be replaced by a manager."
-msgstr "Den Vertrag einer aktiven Vereinbarung können nur Manager*innen ersetzen."
+msgid "The contract of an active agreement can only be changed by a manager."
+msgstr "Den Vertrag einer aktiven Vereinbarung können nur Manager*innen ändern."
 
 msgid "The signed mandate of a decided agreement can only be replaced by a manager."
 msgstr "Das unterschriebene Mandat einer entschiedenen Vereinbarung können nur Manager*innen ersetzen."
@@ -4224,3 +4215,36 @@ msgstr "Anzahl der verliehenen Positionen"
 
 msgid "Amount not yet invoiced"
 msgstr "Noch nicht in Rechnung gestellter Betrag"
+
+msgid "Contract text"
+msgstr "Vertragstext"
+
+msgid "The contract. Shown on the application page below the intro text and written into the signed PDF below the agreement's data, as it stands when the applicant signs."
+msgstr "Der Vertrag. Wird auf der Antragsseite unter dem Einleitungstext angezeigt und im unterschriebenen PDF unter die Daten der Vereinbarung geschrieben, so wie er beim Unterschreiben lautet."
+
+msgid "Sign the contract to apply."
+msgstr "Unterschreibe den Vertrag, um den Antrag einzureichen."
+
+msgid "Only a manager can upload a signed contract. Please sign the contract online."
+msgstr "Einen unterschriebenen Vertrag können nur Manager*innen hochladen. Bitte unterschreibe den Vertrag online."
+
+msgid "Contract"
+msgstr "Vertrag"
+
+msgid "Your application"
+msgstr "Dein Antrag"
+
+msgid "Not signed yet."
+msgstr "Noch nicht unterschrieben."
+
+msgid "Signing again replaces the stored contract."
+msgstr "Eine neue Unterschrift ersetzt den gespeicherten Vertrag."
+
+msgid "Sign the contract"
+msgstr "Vertrag unterschreiben"
+
+msgid "Sign"
+msgstr "Unterschreiben"
+
+msgid "Your full name"
+msgstr "Dein vollständiger Name"

@@ -34,7 +34,8 @@ class AgreementKindFactory(DjangoModelFactory):
     notification_mode = AgreementKind.NotificationMode.EACH_COLLECTION
     collection_day = 5
     collection_month = None
-    intro_text = "<p>Please download the contract.</p>"
+    intro_text = "<p>Please read the contract.</p>"
+    contract_text = "<p>The parties agree on the following.</p>"
 
     class Meta:
         model = AgreementKind

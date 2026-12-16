@@ -14,6 +14,7 @@ from re_sharing.agreements.models import Agreement
 from re_sharing.agreements.models import Collection
 from re_sharing.agreements.models import CollectionRun
 from re_sharing.agreements.models import SepaMandate
+from re_sharing.agreements.tests.factories import PDF_BYTES
 from re_sharing.agreements.tests.factories import VALID_IBAN
 from re_sharing.agreements.tests.factories import AgreementFactory
 from re_sharing.agreements.tests.factories import CollectionFactory
@@ -30,6 +31,7 @@ from re_sharing.organizations.models import Organization
 from re_sharing.organizations.tests.factories import OrganizationFactory
 from re_sharing.organizations.tests.factories import OrganizationGroupFactory
 from re_sharing.users.tests.factories import UserFactory
+from re_sharing.utils.tests.helpers import signature_data
 
 SEPA_SETTINGS = {
     "SEPA_CREDITOR_ID": "DE98ZZZ09999999999",
@@ -140,7 +142,8 @@ class OrganizationAgreementsViewTest(TestCase):
 class ApplyViewTest(TestCase):
     def setUp(self):
         self.kind = MembershipKindFactory(
-            intro_text="<p>Download <a href='/c.pdf'>contract</a></p>"
+            intro_text="<p>What happens <a href='/next'>after applying</a>.</p>",
+            contract_text="<p>The parties agree on <strong>these terms</strong>.</p>",
         )
         self.organization = OrganizationFactory(status=Organization.Status.CONFIRMED)
         self.admin = make_admin(self.organization)
@@ -148,32 +151,110 @@ class ApplyViewTest(TestCase):
             "agreements:apply",
             kwargs={"organization": self.organization.slug, "kind": self.kind.slug},
         )
+        self.data = {
+            "start_date": "2027-10-10",
+            "amount": "60",
+            "contact_person_function": "Chair",
+            **signature_data(),
+        }
 
-    def test_page_shows_intro_with_contract_link(self):
+    def test_page_shows_intro_then_contract_then_form(self):
         self.client.force_login(self.admin)
 
         response = self.client.get(self.url)
 
         assert response.status_code == HTTPStatus.OK
-        assert "href='/c.pdf'" in response.content.decode()
+        page = response.content.decode()
+        positions = [
+            page.index("href='/next'"),
+            page.index("<strong>these terms</strong>"),
+            page.index('<form method="post"'),
+            page.index('name="signature_name"'),
+            page.index("may sign it on behalf of"),
+            page.index("<canvas"),
+        ]
+        assert positions == sorted(positions)
+
+    def test_page_offers_no_upload_and_no_contract_download(self):
+        self.client.force_login(self.admin)
+
+        page = self.client.get(self.url).content.decode()
+
+        assert 'name="signed_document"' not in page
+        assert 'name="signed_on"' not in page
+        assert 'name="preview"' not in page
+        assert "prefilled" not in page
+        assert "multipart/form-data" not in page
+
+    def test_kind_without_contract_text_still_asks_for_the_signature(self):
+        self.kind.contract_text = ""
+        self.kind.save()
+        self.client.force_login(self.admin)
+
+        page = self.client.get(self.url).content.decode()
+
+        assert 'id="kind-contract"' not in page
+        assert 'name="signature_image"' in page
 
     def test_submit_application(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, self.data, follow=True)
+
+        agreement = Agreement.objects.get(organization=self.organization)
+        self.assertRedirects(response, agreement.get_absolute_url())
+        assert agreement.has_complete_signed_document
+        assert agreement.signed_on == timezone.localdate()
+        page = response.content.decode()
+        assert "Your application was submitted." in page
+        assert "prefilled" not in page
+
+    def test_same_message_for_a_kind_without_contract_text(self):
+        self.kind.contract_text = ""
+        self.kind.save()
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, self.data, follow=True)
+
+        assert Agreement.objects.get().has_complete_signed_document
+        assert "Your application was submitted." in response.content.decode()
+
+    def test_without_signature_nothing_is_created(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, {**self.data, "signature_image": ""})
+
+        assert response.status_code == HTTPStatus.OK
+        assert "Draw your signature." in response.content.decode()
+        assert not Agreement.objects.exists()
+
+    def test_without_name_nothing_is_created(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, {**self.data, "signature_name": ""})
+
+        assert response.status_code == HTTPStatus.OK
+        assert "Type your name to sign." in response.content.decode()
+        assert not Agreement.objects.exists()
+
+    def test_posted_preview_and_file_have_no_effect(self):
         self.client.force_login(self.admin)
 
         response = self.client.post(
             self.url,
             {
-                "start_date": "2027-10-10",
-                "amount": "60",
-                "contact_person_function": "Chair",
-                "signed_on": "2027-10-01",
+                **self.data,
+                "preview": "1",
+                "signed_on": "2020-01-01",
                 "signed_document": pdf_file(),
             },
         )
 
         agreement = Agreement.objects.get(organization=self.organization)
         self.assertRedirects(response, agreement.get_absolute_url())
-        assert agreement.has_complete_signed_document
+        assert agreement.signed_on == timezone.localdate()
+        with agreement.signed_document.open("rb") as stored:
+            assert stored.read() != PDF_BYTES
 
     def test_invalid_form_rerenders(self):
         self.client.force_login(self.admin)
@@ -187,14 +268,7 @@ class ApplyViewTest(TestCase):
         AgreementFactory(organization=self.organization, kind=self.kind)
         self.client.force_login(self.admin)
 
-        response = self.client.post(
-            self.url,
-            {
-                "start_date": "2027-10-10",
-                "amount": "60",
-                "contact_person_function": "Chair",
-            },
-        )
+        response = self.client.post(self.url, self.data)
 
         assert response.status_code == HTTPStatus.OK
         assert response.context["form"].non_field_errors()
@@ -233,7 +307,7 @@ class AgreementPageTest(TestCase):
         self.admin = make_admin(self.agreement.organization)
         self.url = self.agreement.get_absolute_url()
 
-    def test_admin_sees_details_upload_and_mandate_link(self):
+    def test_admin_sees_details_contract_form_and_mandate_link(self):
         self.client.force_login(self.admin)
 
         response = self.client.get(self.url)
@@ -268,7 +342,7 @@ class AgreementPageTest(TestCase):
 
         assert self.client.get(self.url).status_code == HTTPStatus.FORBIDDEN
 
-    def test_upload_signed_document(self):
+    def test_sign_contract(self):
         self.client.force_login(self.admin)
 
         response = self.client.post(
@@ -276,14 +350,14 @@ class AgreementPageTest(TestCase):
                 "agreements:upload-signed-document",
                 kwargs={"agreement": self.agreement.uuid},
             ),
-            {"signed_on": "2027-02-01", "signed_document": pdf_file()},
+            signature_data(),
         )
 
         self.assertRedirects(response, self.url)
         self.agreement.refresh_from_db()
         assert self.agreement.has_complete_signed_document
 
-    def test_upload_invalid_shows_errors(self):
+    def test_missing_signature_shows_errors(self):
         self.client.force_login(self.admin)
 
         response = self.client.post(
@@ -299,7 +373,7 @@ class AgreementPageTest(TestCase):
         self.agreement.refresh_from_db()
         assert not self.agreement.has_complete_signed_document
 
-    def test_booker_sees_upload_and_mandate_link(self):
+    def test_booker_sees_contract_form_and_mandate_link(self):
         self.client.force_login(make_booker(self.agreement.organization))
 
         content = self.client.get(self.url).content.decode()
@@ -318,7 +392,7 @@ class AgreementPageTest(TestCase):
             in content
         )
 
-    def test_upload_by_booker(self):
+    def test_signed_by_booker(self):
         self.client.force_login(make_booker(self.agreement.organization))
 
         response = self.client.post(
@@ -326,7 +400,7 @@ class AgreementPageTest(TestCase):
                 "agreements:upload-signed-document",
                 kwargs={"agreement": self.agreement.uuid},
             ),
-            {"signed_on": "2027-02-01", "signed_document": pdf_file()},
+            signature_data(),
         )
 
         self.assertRedirects(response, self.url)

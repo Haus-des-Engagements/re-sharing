@@ -1,6 +1,7 @@
 {% load static i18n %}
 
 <div class="signature-pad" data-signature-pad>
+  {% if widget.description %}<p class="form-text mt-0 mb-2">{{ widget.description }}</p>{% endif %}
   <canvas class="border rounded bg-white d-block w-100"></canvas>
   <input type="hidden"
          name="{{ widget.name }}"

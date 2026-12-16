@@ -1,8 +1,12 @@
 from datetime import date
+from datetime import datetime
 from datetime import timedelta
 from decimal import Decimal
+from io import BytesIO
 from io import StringIO
+from types import SimpleNamespace
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.core import mail
@@ -11,6 +15,8 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.test import override_settings
 from django.utils import timezone
+from freezegun import freeze_time
+from pypdf import PdfReader
 
 from re_sharing.agreements.forms import ApplicationForm
 from re_sharing.agreements.forms import SignedDocumentForm
@@ -43,7 +49,9 @@ from re_sharing.resources.models import PermanentCode
 from re_sharing.resources.tests.factories import AccessFactory
 from re_sharing.resources.tests.factories import PermanentCodeFactory
 from re_sharing.users.tests.factories import UserFactory
+from re_sharing.utils.tests.helpers import signature_data
 
+BERLIN = ZoneInfo("Europe/Berlin")
 EmailType = EmailTemplate.EmailTypeChoices
 
 
@@ -66,9 +74,22 @@ def _membership_form(kind, **overrides):
         "contact_person_function": "Treasurer",
     }
     data.update(overrides)
-    form = ApplicationForm(data=data, kind=kind)
+    return _signed(kind, data)
+
+
+def _signed(kind, data):
+    """A valid application form, signed as the application page requires."""
+    form = ApplicationForm(
+        data={**data, **signature_data()}, kind=kind, signing_for="Example Club"
+    )
     assert form.is_valid(), form.errors
     return form
+
+
+def _stored_pages(file_field) -> list[str]:
+    with file_field.open("rb") as stored:
+        reader = PdfReader(BytesIO(stored.read()))
+    return [page.extract_text() for page in reader.pages]
 
 
 @override_settings(DEFAULT_MANAGER_EMAIL="manager@example.com")
@@ -98,39 +119,94 @@ class CreateAgreementTest(TestCase):
 
     def test_details_stored(self):
         kind = CoworkingKindFactory()
-        form = ApplicationForm(
-            data={
+        form = _signed(
+            kind,
+            {
                 "start_date": "2027-03-01",
                 "amount": "120",
                 "contact_person_function": "Chair",
                 "desks": "2",
                 "hours_per_week": "20",
             },
-            kind=kind,
         )
-        assert form.is_valid(), form.errors
 
         agreement = create_agreement(self.admin, self.organization, kind, form)
 
         assert agreement.details == {"desks": 2, "hours_per_week": 20}
 
-    def test_with_signed_document(self):
-        form = ApplicationForm(
-            data={
-                "start_date": "2027-10-10",
-                "amount": "60",
-                "contact_person_function": "Chair",
-                "signed_on": "2027-10-01",
-            },
-            files={"signed_document": pdf_file()},
-            kind=self.kind,
+    def test_signed_document_is_the_generated_contract(self):
+        kind = MembershipKindFactory(
+            name="Membership", contract_text="<p>The parties agree on the terms.</p>"
         )
-        assert form.is_valid(), form.errors
+        self.organization.name = "Example Club"
+        self.organization.save()
 
-        agreement = create_agreement(self.admin, self.organization, self.kind, form)
+        agreement = create_agreement(
+            self.admin, self.organization, kind, _membership_form(kind)
+        )
 
+        agreement.refresh_from_db()
         assert agreement.has_complete_signed_document
-        assert agreement.signed_on == date(2027, 10, 1)
+        contract, signature_page = _stored_pages(agreement.signed_document)
+        for expected in [
+            "Membership",
+            "Example Club",
+            self.admin.get_full_name(),
+            self.admin.email,
+            "Treasurer",
+            "60,00 € (jährlich)",
+            "10.10.2027",
+            "The parties agree on the terms.",
+        ]:
+            assert expected in contract, expected
+        for expected in ["Ada Example", "Example Club", "Treasurer", self.admin.email]:
+            assert expected in signature_page, expected
+
+    def test_kind_without_contract_text_is_signed_on_its_data(self):
+        kind = MembershipKindFactory(contract_text="")
+
+        agreement = create_agreement(
+            self.admin, self.organization, kind, _membership_form(kind)
+        )
+
+        contract, signature_page = _stored_pages(agreement.signed_document)
+        assert "60,00" in contract
+        assert "Elektronische Unterschrift" in signature_page
+
+    def test_signing_date_is_the_day_in_berlin(self):
+        just_after_midnight = datetime(2027, 10, 10, 0, 30, tzinfo=BERLIN)
+
+        with freeze_time(just_after_midnight):
+            agreement = create_agreement(
+                self.admin, self.organization, self.kind, _membership_form(self.kind)
+            )
+
+        assert agreement.signed_on == date(2027, 10, 10)
+
+    def test_contract_holds_the_text_it_was_signed_with(self):
+        kind = MembershipKindFactory(contract_text="<p>First wording.</p>")
+        agreement = create_agreement(
+            self.admin, self.organization, kind, _membership_form(kind)
+        )
+
+        kind.contract_text = "<p>Second wording.</p>"
+        kind.save()
+
+        agreement.refresh_from_db()
+        contract = _stored_pages(agreement.signed_document)[0]
+        assert "First wording." in contract
+        assert "Second wording." not in contract
+
+    def test_refused_without_signature(self):
+        signed = _membership_form(self.kind)
+        unsigned = SimpleNamespace(
+            cleaned_data=signed.cleaned_data, details=signed.details, signature=None
+        )
+
+        with pytest.raises(AgreementError, match="[Ss]ign"):
+            create_agreement(self.admin, self.organization, self.kind, unsigned)
+
+        assert not Agreement.objects.exists()
 
     def test_confirmed_booker_applies(self):
         booker = make_booker(self.organization)
@@ -141,6 +217,7 @@ class CreateAgreementTest(TestCase):
 
         assert agreement.status == Agreement.Status.SUBMITTED
         assert agreement.contact_person == booker
+        assert booker.email in _stored_pages(agreement.signed_document)[-1]
 
     def test_pending_member_and_foreign_user_denied(self):
         for user in [make_pending_booker(self.organization), UserFactory()]:
@@ -193,31 +270,48 @@ class UploadSignedDocumentTest(TestCase):
         assert form.is_valid()
         return form
 
-    def test_admin_uploads(self):
-        agreement = AgreementFactory()
-        admin = make_admin(agreement.organization)
-
-        upload_signed_document(admin, agreement, self._form())
-
-        agreement.refresh_from_db()
-        assert agreement.has_complete_signed_document
-        assert agreement.signed_on == date(2027, 2, 1)
-
     def test_manager_uploads(self):
         agreement = AgreementFactory()
 
         upload_signed_document(make_manager(), agreement, self._form())
 
+        agreement.refresh_from_db()
+        assert agreement.has_complete_signed_document
+        assert agreement.signed_on == date(2027, 2, 1)
+
+    def test_manager_uploads_to_an_active_agreement(self):
+        agreement = AgreementFactory(status=Agreement.Status.ACTIVE)
+
+        upload_signed_document(make_manager(), agreement, self._form())
+
         assert agreement.has_complete_signed_document
 
-    def test_booker_uploads(self):
+    def test_file_of_a_member_is_refused(self):
         agreement = AgreementFactory()
+        members = [
+            make_admin(agreement.organization),
+            make_booker(agreement.organization),
+        ]
 
-        upload_signed_document(
-            make_booker(agreement.organization), agreement, self._form()
-        )
+        for member in members:
+            with pytest.raises(AgreementError, match="sign the contract online"):
+                upload_signed_document(member, agreement, self._form())
 
-        assert agreement.has_complete_signed_document
+        agreement.refresh_from_db()
+        assert not agreement.has_complete_signed_document
+        assert agreement.signed_on is None
+
+    def test_file_of_a_member_does_not_replace_a_stored_contract(self):
+        agreement = AgreementFactory(with_signed_document=True)
+        before = agreement.signed_document.name
+
+        with pytest.raises(AgreementError):
+            upload_signed_document(
+                make_admin(agreement.organization), agreement, self._form()
+            )
+
+        agreement.refresh_from_db()
+        assert agreement.signed_document.name == before
 
     def test_pending_member_and_foreign_user_denied(self):
         agreement = AgreementFactory()

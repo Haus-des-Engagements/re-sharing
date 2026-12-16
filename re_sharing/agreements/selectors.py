@@ -56,8 +56,8 @@ def contract_document_available(agreement: Agreement) -> bool:
 
 
 def user_can_provide_signed_document(user, agreement: Agreement, stored) -> bool:
-    """Whether the user may set the signed contract or signed mandate, of
-    which ``stored`` is the current file. Managers in scope always may.
+    """Whether the user may set the signed mandate, of which ``stored`` is
+    the current file. Managers in scope always may.
     Confirmed members may until the agreement is decided; afterwards they
     can only add a document that is missing, not replace one."""
     if manager_can_manage_agreement(user, agreement):
@@ -68,13 +68,20 @@ def user_can_provide_signed_document(user, agreement: Agreement, stored) -> bool
 
 
 def contract_can_be_signed_online(user, agreement: Agreement) -> bool:
-    """By a confirmed member of the organization, on the kind's prefilled
-    contract, until the agreement is decided."""
-    return (
-        agreement.status == Agreement.Status.SUBMITTED
-        and bool(agreement.kind.contract_template)
-        and is_confirmed_member(user, agreement.organization)
+    """By a confirmed member of the organization, on the generated contract,
+    until the agreement is decided."""
+    return agreement.status == Agreement.Status.SUBMITTED and is_confirmed_member(
+        user, agreement.organization
     )
+
+
+def contract_can_be_uploaded(user, agreement: Agreement) -> bool:
+    """A contract signed by hand: by a manager in scope, while the agreement
+    is submitted or active. Members sign online."""
+    return agreement.status in (
+        Agreement.Status.SUBMITTED,
+        Agreement.Status.ACTIVE,
+    ) and manager_can_manage_agreement(user, agreement)
 
 
 def signatory_title(user) -> str:

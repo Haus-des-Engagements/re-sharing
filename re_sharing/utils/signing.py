@@ -37,22 +37,37 @@ class Signature:
 
 
 class SignaturePadWidget(forms.Widget):
-    """A canvas to draw on; the drawing is posted as PNG data URL."""
+    """A canvas to draw on; the drawing is posted as PNG data URL.
+    ``description`` is shown above the canvas, where it is read before
+    signing; a field's help text would follow the pad."""
 
     template_name = "utils/signature_pad.html"
+
+    def __init__(self, attrs=None, *, description=""):
+        super().__init__(attrs)
+        self.description = description
 
     def format_value(self, value):
         # A drawing is never shown again, so a signature is always made on
         # the values that are finally submitted.
         return None
 
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        context["widget"]["description"] = self.description
+        return context
+
 
 class SignatureImageField(forms.Field):
     widget = SignaturePadWidget
     default_error_messages = {
+        "required": _("Draw your signature."),
         "invalid": _("The signature could not be read. Please draw it again."),
         "too_large": _("The signature is too large. Please draw it again."),
     }
+
+    def __init__(self, *, description="", **kwargs):
+        super().__init__(widget=SignaturePadWidget(description=description), **kwargs)
 
     def to_python(self, value) -> bytes | None:
         if not value:
@@ -79,8 +94,9 @@ class SignatureImageField(forms.Field):
 
 
 class SignatureFields(forms.Form):
-    """Adds a typed name and a drawn signature, given together or not at all,
-    when the form is created with ``signing_for``, the party signed for.
+    """Adds a typed name and a drawn signature when the form is created with
+    ``signing_for``, the party signed for. They are given together or not at
+    all; with ``signature_required`` the form is not valid without them.
 
     ``upload_field`` names the file field that takes a hand-signed PDF
     instead; only one of the two is accepted.
@@ -88,21 +104,28 @@ class SignatureFields(forms.Form):
 
     upload_field: str | None = None
 
-    def __init__(self, *args, signing_for=None, **kwargs):
+    def __init__(self, *args, signing_for=None, signature_required=False, **kwargs):
         super().__init__(*args, **kwargs)
         if not signing_for:
             return
+        if signature_required:
+            name_label = _("Your full name")
+        else:
+            # Next to an upload the name starts the other way of signing.
+            name_label = _("Sign online: your full name")
         self.fields["signature_name"] = forms.CharField(
-            label=_("Sign online: your full name"),
+            label=name_label,
             max_length=NAME_MAX_LENGTH,
-            required=False,
+            required=signature_required,
+            error_messages={"required": _("Type your name to sign.")},
         )
         self.fields["signature_image"] = SignatureImageField(
             label=_("Your signature"),
-            required=False,
-            help_text=_(
+            required=signature_required,
+            description=_(
                 "Draw with the mouse or your finger. By signing I confirm that I "
-                "have read the document and may sign it on behalf of %(party)s."
+                "agree to the content of the document and may sign it on behalf "
+                "of %(party)s."
             )
             % {"party": signing_for},
         )
@@ -113,7 +136,7 @@ class SignatureFields(forms.Form):
             return cleaned
         name = cleaned.get("signature_name")
         image = cleaned.get("signature_image")
-        if image and not name:
+        if image and not name and "signature_name" not in self.errors:
             self.add_error("signature_name", _("Type your name to sign."))
         if name and not image and "signature_image" not in self.errors:
             self.add_error("signature_image", _("Draw your signature."))
@@ -225,9 +248,9 @@ def append_signature_page(  # noqa: PLR0913
             ("Benutzerkonto", user.email),
         ],
         note=(
-            "Online unterzeichnet. Mit der Unterschrift wurde bestätigt, das "
-            f"Dokument gelesen zu haben und es für {on_behalf_of} unterzeichnen "
-            "zu dürfen."
+            "Online unterzeichnet. Mit der Unterschrift wurde bestätigt, dem "
+            f"Inhalt dieses Dokuments zuzustimmen und es für {on_behalf_of} "
+            "unterzeichnen zu dürfen."
         ),
     )
     writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))

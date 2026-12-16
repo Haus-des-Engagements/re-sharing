@@ -6,16 +6,16 @@ Mitgliedschaften (und später Coworking) laufen jetzt komplett über re-sharing:
 
 | Bisher | Jetzt |
 |---|---|
-| Beitrittsformular als PDF von der Website, von Hand ausgefüllt | Die Organisation beantragt online und lädt den **vorausgefüllten** Vertrag herunter |
+| Beitrittsformular als PDF von der Website, von Hand ausgefüllt | Die Organisation liest den Vertrag auf der Antragsseite, füllt das Formular aus und unterschreibt dort **online** |
 | Lastschriftmandat als Teil des Papierformulars | Eigenes Mandat, vorausgefüllt mit Bankdaten und Mandatsreferenz |
-| Ausdrucken, unterschreiben, einscannen | Vertrag und Mandat können direkt **online unterschrieben** werden; der Upload bleibt möglich |
+| Ausdrucken, unterschreiben, einscannen | Der Vertrag wird **online unterschrieben**; beim Mandat bleibt der Upload daneben möglich |
 | Mitgliedergruppe von Hand zuweisen | Passiert automatisch bei der Zusage |
 | Lastschriften von Hand zusammenstellen | re-sharing erstellt die Einzüge und die SEPA-Datei für die Bank |
 | Rücklastschriften selbst finden | re-sharing erkennt sie nachts und zeigt sie dir an |
 
 ## 1. Vom Antrag zur Zusage
 
-1. **Die Organisation beantragt.** Nur bestätigte Organisationen können beantragen, und nur ihre Admins. Sie geben Beginn, Betrag und ihre Funktion ein und unterschreiben den vorausgefüllten Vertrag – vor oder nach dem Absenden. Das geht online (Name eintippen, Unterschrift zeichnen) oder wie bisher: herunterladen, unterschreiben, hochladen.
+1. **Die Organisation beantragt.** Nur bestätigte Organisationen können beantragen, und nur ihre Admins. Die Antragsseite zeigt den Vertragstext. Sie geben Beginn, Betrag und ihre Funktion ein und unterschreiben am Ende des Formulars online (Name eintippen, Unterschrift zeichnen). Ohne Unterschrift lässt sich der Antrag nicht absenden; einen Vertrag hochladen können Organisationen nicht mehr.
 2. **Mandat.** Danach geben sie ihre Bankdaten ein und unterschreiben das vorausgefüllte Mandat, ebenfalls online oder per Upload.
 3. **Du bekommst eine E-Mail** über den neuen Antrag. Die Vereinbarung steht unter **Vereinbarungen verwalten** mit Status *Eingereicht*. Die Liste zeigt zu jeder Vereinbarung die Mandatsreferenz, solange das Mandat nicht widerrufen ist, und lässt sich nach *mit* und *ohne SEPA-Lastschriftmandat* filtern.
 4. **Du prüfst** den unterschriebenen Vertrag und das unterschriebene Mandat (Betrag, Unterschrift, Mandatsreferenz).
@@ -27,15 +27,26 @@ Mitgliedschaften (und später Coworking) laufen jetzt komplett über re-sharing:
 
 ### Online unterschriebene Dokumente
 
-Ein online unterschriebenes Dokument ist ein normales PDF: der vorausgefüllte Vertrag bzw. das Mandat, gefolgt von einer **Unterschriftsseite** mit der gezeichneten Unterschrift, dem Namen, der Funktion, der Organisation, Datum und Uhrzeit und dem Benutzerkonto. Die Unterschriftszeilen im Dokument selbst bleiben leer. Online unterschreiben können nur Mitglieder der Organisation – du als Manager*in kannst für eine Organisation weiterhin nur einen Scan hochladen. Solange die Vereinbarung *Eingereicht* ist, kann die Organisation den Vertrag neu unterschreiben oder durch einen Upload ersetzen (Schaltfläche **Vertrag ersetzen**). **Nach der Zusage kann nur noch ein*e Manager*in** den gespeicherten Vertrag oder das unterschriebene Mandat ersetzen. Die Organisation kann dann nur noch ein fehlendes Dokument nachreichen, z. B. das Mandat nach einem Widerruf.
+Ein online unterschriebener Vertrag ist ein normales PDF, das re-sharing beim Unterschreiben erzeugt: oben die Art der Vereinbarung und ihre Daten (Organisation, Vertretung, Betrag, Beginn, die Antworten auf die Zusatzfelder), darunter der Vertragstext, am Ende eine **Unterschriftsseite** mit der gezeichneten Unterschrift, dem Namen, der Funktion, der Organisation, Datum und Uhrzeit und dem Benutzerkonto. Beim Mandat ist es das erzeugte Mandat mit derselben Unterschriftsseite; die Unterschriftszeilen im Mandat selbst bleiben leer.
+
+Online unterschreiben können nur Mitglieder der Organisation. Du als Manager*in kannst für eine Organisation weiterhin nur einen Scan hochladen – und beim Vertrag nur du: Organisationen unterschreiben ihn online. Solange die Vereinbarung *Eingereicht* ist, kann die Organisation den Vertrag neu unterschreiben (Schaltfläche **Vertrag ersetzen**). **Nach der Zusage kann nur noch ein*e Manager*in** den gespeicherten Vertrag oder das unterschriebene Mandat ersetzen und einen fehlenden Vertrag nachtragen. Ein fehlendes Mandat kann die Organisation weiterhin selbst nachreichen, z. B. nach einem Widerruf.
+
+### Vertragstext
+
+Der Vertrag ist keine PDF-Vorlage mehr, sondern Text: im Admin unter *Vereinbarungsarten* im Feld **Vertragstext** (Absätze, fett, kursiv, Listen und Links; für eine Überschrift einen fett gesetzten Absatz verwenden). Der **Einleitungstext** darüber ist für Hinweise gedacht, die nicht zum Vertrag gehören, z. B. wie es nach dem Antrag weitergeht.
+
+- Die Daten der Vereinbarung stehen im PDF als Block über dem Text. Der Text kann sich darauf beziehen („der oben genannte Betrag“); Platzhalter im Text gibt es nicht.
+- Jeder unterschriebene Vertrag enthält den Text, wie er beim Unterschreiben war. Eine spätere Änderung gilt nur für neue Unterschriften.
+- Ist kein Vertragstext hinterlegt, besteht der Vertrag nur aus den Daten der Vereinbarung.
+- Für Papieranträge gibt es kein Formular mehr aus re-sharing. Du trägst die Vereinbarung unter **Vereinbarungen verwalten** als neue Vereinbarung ein und lädst dabei den Scan hoch.
 
 ### Verträge mit Gegenzeichnung
 
 Bei manchen Arten von Vereinbarungen (z. B. Coworking oder Mietverträge) unterschreiben beide Seiten. Dafür ist in der Art der Vereinbarung **Gegenzeichnung erforderlich** gesetzt.
 
-- **Zusagen heißt hier gegenzeichnen.** Im Formular für die Zusage tippst du deinen Namen ein und zeichnest deine Unterschrift. Deine Unterschriftsseite wird an den gespeicherten Vertrag angehängt – egal, ob die Organisation online unterschrieben oder einen Scan hochgeladen hat.
+- **Zusagen heißt hier gegenzeichnen.** Im Formular für die Zusage tippst du deinen Namen ein und zeichnest deine Unterschrift. Deine Unterschriftsseite wird an den gespeicherten Vertrag angehängt – egal, ob die Organisation online unterschrieben hat oder ein Scan hochgeladen wurde.
 - **Nur Zeichnungsberechtigte können zusagen.** Das sind Manager*innen, bei denen im Admin ein **Titel für die Unterschrift** eingetragen ist (z. B. „Geschäftsführung“). Der Titel steht auf der Unterschriftsseite. Alle anderen Manager*innen können solche Vereinbarungen prüfen und ablehnen, aber nicht zusagen.
-- Lässt sich ein hochgeladener Scan nicht als PDF lesen, wird die Zusage abgelehnt; die Organisation oder du lädt den Vertrag dann erneut hoch.
+- Lässt sich ein hochgeladener Scan nicht als PDF lesen, wird die Zusage abgelehnt; du lädst den Vertrag dann erneut hoch.
 
 Weitere Möglichkeiten in der Vereinbarung:
 

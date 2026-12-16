@@ -85,37 +85,17 @@ def apply_view(request, organization, kind):
     if not (kind.is_active and kind.accepting_applications):
         raise PermissionDenied
 
-    if request.method != "POST":
-        form = ApplicationForm(kind=kind, signing_for=organization.name)
-    else:
+    form = ApplicationForm(kind=kind, signing_for=organization.name)
+    if request.method == "POST":
         form = ApplicationForm(
-            data=request.POST,
-            files=request.FILES,
-            kind=kind,
-            signing_for=organization.name,
+            data=request.POST, kind=kind, signing_for=organization.name
         )
-        if "preview" in request.POST:
-            response = _contract_preview(request, organization, kind, form)
-        else:
-            response = _submit_application(request, organization, kind, form)
+        response = _submit_application(request, organization, kind, form)
         if response is not None:
             return response
 
     context = {"organization": organization, "kind": kind, "form": form}
     return render(request, "agreements/apply.html", context)
-
-
-def _contract_preview(request, organization, kind, form):
-    """The contract filled with the entered values; nothing is saved."""
-    if not kind.contract_template:
-        raise Http404
-    if not form.is_valid():
-        return None
-    agreement = services.agreement_from_application(
-        organization, kind, form, request.user
-    )
-    content = documents.prefilled_contract(agreement, request.user)
-    return _pdf_response(content, f"{kind.slug}-{organization.slug}.pdf")
 
 
 def _submit_application(request, organization, kind, form):
@@ -126,18 +106,7 @@ def _submit_application(request, organization, kind, form):
     except AgreementError as error:
         form.add_error(None, error.message)
         return None
-    if agreement.signed_document:
-        messages.success(request, _("Your application was submitted."))
-    elif kind.contract_template:
-        messages.success(
-            request,
-            _(
-                "Your application was submitted. Sign the contract below, or "
-                "download the prefilled contract, sign it and upload it."
-            ),
-        )
-    else:
-        messages.success(request, _("Your application was submitted."))
+    messages.success(request, _("Your application was submitted."))
     return redirect(agreement.get_absolute_url())
 
 
@@ -155,6 +124,7 @@ def show_agreement_view(request, agreement):
     agreement = _agreement_for(request, agreement)
     is_manager = selectors.manager_can_manage_agreement(request.user, agreement)
     can_administer = selectors.user_can_administer_agreement(request.user, agreement)
+    contract_form = _contract_form(request, agreement)
     context = {
         "agreement": agreement,
         "details": detail_items(agreement),
@@ -164,7 +134,7 @@ def show_agreement_view(request, agreement):
         "is_manager": is_manager,
         "can_delete": is_manager and selectors.agreement_can_be_deleted(agreement),
         "can_administer": can_administer,
-        "upload_form": _contract_form(request, agreement),
+        "upload_form": contract_form,
         "decision_form": _decision_form(
             agreement, initial={"decided_at": timezone.localdate()}
         ),
@@ -175,20 +145,20 @@ def show_agreement_view(request, agreement):
         and agreement.end_date is not None,
         "is_open": agreement.status
         in (Agreement.Status.SUBMITTED, Agreement.Status.ACTIVE),
-        "contract_available": can_administer
-        and selectors.contract_document_available(agreement),
-        "can_provide_contract": selectors.user_can_provide_signed_document(
-            request.user, agreement, agreement.signed_document
-        ),
+        "can_provide_contract": bool(contract_form.fields),
     }
     return render(request, "agreements/show_agreement.html", context)
 
 
 def _contract_form(request, agreement, **kwargs) -> SignedDocumentForm:
-    """Upload of the signed contract; members can sign it online instead."""
+    """The signed contract: members sign it online while the agreement is
+    submitted, managers upload it. Without fields when the user may neither."""
     can_sign = selectors.contract_can_be_signed_online(request.user, agreement)
-    signing_for = agreement.organization.name if can_sign else None
-    return SignedDocumentForm(signing_for=signing_for, **kwargs)
+    return SignedDocumentForm(
+        signing_for=agreement.organization.name if can_sign else None,
+        offers_upload=selectors.contract_can_be_uploaded(request.user, agreement),
+        **kwargs,
+    )
 
 
 def _mandate_form(request, agreement, form_class, **kwargs):

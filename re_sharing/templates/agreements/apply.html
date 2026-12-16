@@ -21,26 +21,21 @@
   </div>
   <h1 class="mt-4">{% blocktrans with kind=kind.name %}Apply for {{ kind }}{% endblocktrans %}</h1>
   {% if kind.intro_text %}<div class="mt-3" id="kind-intro">{{ kind.intro_text|safe }}</div>{% endif %}
-  <p class="mt-3">
-    {% if kind.contract_template %}
-      {% trans "Fill in the form and download the prefilled contract to read it. Sign it online at the end of the form, or print it, sign it and upload it. Both are also possible later from the agreement page." %}
+  {% if kind.contract_text %}
+    <h2 class="h4 mt-4">{% trans "Contract" %}</h2>
+    <div class="card card-body" id="kind-contract">{{ kind.contract_text|safe }}</div>
+  {% endif %}
+  <h2 class="h4 mt-4">{% trans "Your application" %}</h2>
+  <p>
+    {% if kind.contract_text %}
+      {% trans "Read the contract, fill in the form and sign at the end. Your signature is made on the contract with the values you submit." %}
     {% else %}
-      {% trans "Download the contract, sign it and upload it here. You can also upload it later from the agreement page." %}
+      {% trans "Fill in the form and sign at the end. Your signature is made on the values you submit." %}
     {% endif %}
   </p>
-  <form method="post" enctype="multipart/form-data" class="mt-3">
+  <form method="post" class="mt-3">
     {% csrf_token %}
     {{ form|crispy }}
-    <button type="submit" class="btn btn-primary">{% trans "Submit application" %}</button>
-    {% if kind.contract_template %}
-      <button type="submit"
-              name="preview"
-              value="1"
-              class="btn btn-outline-primary"
-              id="download-prefilled-contract">{% trans "Download prefilled contract" %}</button>
-      <p class="form-text mt-2">
-        {% trans "If you change any values after downloading, download the contract again before signing. An online signature is made on the contract with the values you submit." %}
-      </p>
-    {% endif %}
+    <button type="submit" class="btn btn-primary">{% trans "Sign and submit application" %}</button>
   </form>
 {% endblock content %}

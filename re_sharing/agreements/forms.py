@@ -25,6 +25,8 @@ class SignedDocumentFields(SignatureFields):
 
     Created with ``signing_for``, the form also takes a signature drawn
     online instead of the PDF; the signing date is then the day of signing.
+    Created with ``offers_upload=False``, it has no upload: where a document
+    is required, the signature then is.
     """
 
     document_required = False
@@ -33,10 +35,19 @@ class SignedDocumentFields(SignatureFields):
     signed_document = forms.FileField(
         label=_("Signed PDF"), required=False, validators=[validate_is_pdf]
     )
-    signed_on = forms.DateField(label=_("Signed on"), required=False, widget=DATE_INPUT)
+    signed_on = forms.DateField(label=_("Signed on"), widget=DATE_INPUT, required=False)
+
+    def __init__(self, *args, offers_upload=True, **kwargs):
+        signature_required = self.document_required and not offers_upload
+        super().__init__(*args, signature_required=signature_required, **kwargs)
+        if not offers_upload:
+            del self.fields["signed_document"]
+            del self.fields["signed_on"]
 
     def clean(self):
         cleaned = super().clean()
+        if "signed_document" not in self.fields:
+            return cleaned
         document = cleaned.get("signed_document")
         signed_on = cleaned.get("signed_on")
         signing = bool(cleaned.get("signature_name") or cleaned.get("signature_image"))
@@ -86,9 +97,9 @@ class RevokeMandateForm(forms.Form):
     revoked_on = forms.DateField(label=_("Revoked on"), widget=DATE_INPUT)
 
 
-class ApplicationForm(SignedDocumentFields):
-    """Common agreement data plus the kind's active application fields, whose
-    answers are stored in ``Agreement.details``."""
+class AgreementDataForm(forms.Form):
+    """The data of an agreement: the common fields plus the kind's active
+    application fields, whose answers are stored in ``Agreement.details``."""
 
     start_date = forms.DateField(label=_("Start date"), widget=DATE_INPUT)
     end_date = forms.DateField(label=_("End date"), widget=DATE_INPUT, required=False)
@@ -111,14 +122,10 @@ class ApplicationForm(SignedDocumentFields):
 
     leading_fields: tuple[str, ...] = ()
     enforce_minimum = True
-    offers_signing = True
-    trailing_fields: tuple[str, ...] = ("signed_document", "signed_on")
+    trailing_fields: tuple[str, ...] = ()
 
-    def __init__(self, *args, kind, details=None, signing_for=None, **kwargs):
-        if not (self.offers_signing and kind.contract_template):
-            # Only the kind's prefilled contract can be signed online.
-            signing_for = None
-        super().__init__(*args, signing_for=signing_for, **kwargs)
+    def __init__(self, *args, kind, details=None, **kwargs):
+        super().__init__(*args, **kwargs)
         self.kind = kind
         if kind.requires_deposit:
             self.fields["deposit_amount"].required = True
@@ -182,11 +189,25 @@ class ApplicationForm(SignedDocumentFields):
         return details_from(self, self.kind)
 
 
-class ManagerAgreementForm(ApplicationForm):
-    """A manager enters an agreement: a paper application or an existing one."""
+class ApplicationForm(SignatureFields, AgreementDataForm):
+    """An organization applies by signing: the signature for ``signing_for``,
+    the organization, ends the form and is required. There is no upload."""
+
+    def __init__(self, *args, kind, signing_for, **kwargs):
+        super().__init__(
+            *args,
+            kind=kind,
+            signing_for=signing_for,
+            signature_required=True,
+            **kwargs,
+        )
+
+
+class ManagerAgreementForm(SignedDocumentFields, AgreementDataForm):
+    """A manager enters an agreement: a paper application or an existing one,
+    with the PDF that was signed by hand. Signing online is the applicant's."""
 
     enforce_minimum = False
-    offers_signing = False
 
     STATUS_CHOICES = [
         (Agreement.Status.SUBMITTED, _("Submitted, decision pending")),
@@ -217,18 +238,18 @@ class ManagerAgreementForm(ApplicationForm):
     leading_fields = ("organization", "status", "decided_at")
     trailing_fields = ("signed_document", "signed_on", "notes")
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, *args, kind, **kwargs):
+        super().__init__(*args, kind=kind, signing_for=None, **kwargs)
         field = self.fields["contact_person_function"]
         field.label = _("Function of the contact person")
         field.required = False
 
 
-class ManagerAgreementEditForm(ApplicationForm):
-    """Edits the data of an agreement; status, kind and organization stay."""
+class ManagerAgreementEditForm(AgreementDataForm):
+    """Edits the data of an agreement; status, kind and organization stay, and
+    so does its signed document."""
 
     enforce_minimum = False
-    offers_signing = False
 
     notes = forms.CharField(
         label=_("Internal notes"),
@@ -253,8 +274,6 @@ class ManagerAgreementEditForm(ApplicationForm):
         super().__init__(
             *args, kind=agreement.kind, details=agreement.details, **kwargs
         )
-        del self.fields["signed_document"]
-        del self.fields["signed_on"]
         field = self.fields["contact_person_function"]
         field.label = _("Function of the contact person")
         field.required = False
