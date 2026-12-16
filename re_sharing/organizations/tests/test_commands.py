@@ -11,7 +11,6 @@ from psycopg.types.range import Range
 from re_sharing.bookings.models import Booking
 from re_sharing.bookings.tests.factories import BookingFactory
 from re_sharing.organizations.tests.factories import OrganizationFactory
-from re_sharing.resources.models import Resource
 from re_sharing.resources.tests.factories import ResourceFactory
 from re_sharing.utils.models import BookingStatus
 
@@ -109,30 +108,6 @@ class TestSendBookingReminderEmailsCommand(TestCase):
 
         mock_task.enqueue.assert_called_once_with(booking.id)
         assert "Enqueued 1 reminder email tasks" in out.getvalue()
-
-    @patch(
-        "re_sharing.organizations.management.commands.send_booking_reminder_emails.send_booking_reminder_email"
-    )
-    def test_command_excludes_lendable_item_bookings(self, mock_task):
-        """Bookings for lendable items must not receive reminder emails."""
-        lendable_resource = ResourceFactory(
-            type=Resource.ResourceTypeChoices.LENDABLE_ITEM
-        )
-        organization = OrganizationFactory(monthly_bulk_access_codes=False)
-        dt_in_5_days = timezone.now() + timedelta(days=5)
-        dt_in_5_days = dt_in_5_days.replace(hour=10, minute=0, second=0, microsecond=0)
-        BookingFactory(
-            resource=lendable_resource,
-            organization=organization,
-            status=BookingStatus.CONFIRMED,
-            timespan=Range(dt_in_5_days, dt_in_5_days + timedelta(hours=2)),
-        )
-        out = StringIO()
-
-        call_command("send_booking_reminder_emails", stdout=out)
-
-        mock_task.enqueue.assert_not_called()
-        assert "Enqueued 0 reminder email tasks" in out.getvalue()
 
 
 class TestSendMonthlyBookingsOverviewCommand(TestCase):
@@ -242,28 +217,3 @@ class TestSendMonthlyBookingsOverviewCommand(TestCase):
         mock_task.enqueue.assert_called_once()
         call_args = mock_task.enqueue.call_args
         assert call_args[0][0] == org1.id
-
-    @patch(
-        "re_sharing.organizations.management.commands.send_monthly_bookings_overview.send_monthly_overview_email"
-    )
-    def test_command_excludes_lendable_item_bookings(self, mock_task):
-        """Test that bookings for lendable items are excluded from overview"""
-        lendable_resource = ResourceFactory(
-            type=Resource.ResourceTypeChoices.LENDABLE_ITEM
-        )
-        organization = OrganizationFactory(monthly_bulk_access_codes=True)
-        next_month = (timezone.now() + relativedelta(months=1)).replace(
-            day=10, hour=10, minute=0, second=0, microsecond=0
-        )
-        BookingFactory(
-            resource=lendable_resource,
-            organization=organization,
-            status=BookingStatus.CONFIRMED,
-            timespan=Range(next_month, next_month + timedelta(hours=2)),
-        )
-        out = StringIO()
-
-        call_command("send_monthly_bookings_overview", stdout=out)
-
-        mock_task.enqueue.assert_not_called()
-        assert "Enqueued 0 monthly overview email tasks" in out.getvalue()

@@ -541,9 +541,6 @@ class TestCustomOrganizationEmailView(TestCase):
         self.parking = ResourceFactory(
             name="Parking P", type=Resource.ResourceTypeChoices.PARKING_LOT
         )
-        self.item = ResourceFactory(
-            name="Beamer", type=Resource.ResourceTypeChoices.LENDABLE_ITEM
-        )
 
     def test_url_accessible_for_manager(self):
         self.client.force_login(self.manager_user)
@@ -571,13 +568,11 @@ class TestCustomOrganizationEmailView(TestCase):
         response = self.client.get(self.custom_email_url)
         assert list(response.context["organizations"]) == []
 
-    def test_context_offers_rooms_and_parking_lots_only(self):
+    def test_context_offers_rooms_and_parking_lots(self):
         self.client.force_login(self.manager_user)
         response = self.client.get(self.custom_email_url)
         resources = list(response.context["filterable_resources"])
-        assert self.room in resources
-        assert self.parking in resources
-        assert self.item not in resources
+        assert resources == [self.parking, self.room]
 
     def test_date_range_and_resources_narrow_the_preview(self):
         _confirmed_booking(self.org, date(2026, 3, 5), resource=self.room)
@@ -650,7 +645,6 @@ class TestCustomOrganizationEmailView(TestCase):
         assert 'name="resources"' in content
         assert 'name="months"' not in content
         assert "<optgroup" in content
-        assert "Beamer" not in content
 
     def test_compose_form_prefills_test_recipient_with_manager_email(self):
         self.client.force_login(self.manager_user)

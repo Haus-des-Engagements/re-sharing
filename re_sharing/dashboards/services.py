@@ -40,7 +40,6 @@ def get_users_bookings_and_permissions(
         Booking.objects.filter(organization__in=organizations)
         .filter(timespan__endswith__gte=timezone.now())
         .filter(status__in=[BookingStatus.PENDING, BookingStatus.CONFIRMED])
-        .filter(is_item_booking=False)
         .order_by("timespan")[:5]
     )
     return bookings, booking_permissions, get_dashboard_loans(user=user)

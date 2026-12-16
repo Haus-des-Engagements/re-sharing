@@ -13,7 +13,7 @@ from re_sharing.resources.models import ResourceImage
 class CompensationEditForm(forms.ModelForm):
     class Meta:
         model = Compensation
-        fields = ["name", "conditions", "hourly_rate", "daily_rate", "is_active"]
+        fields = ["name", "conditions", "hourly_rate", "is_active"]
         widgets = {
             "conditions": forms.Textarea(attrs={"rows": 3}),
         }
@@ -32,7 +32,6 @@ class ResourceEditForm(forms.ModelForm):
             "type",
             "location",
             "is_private",
-            "quantity_available",
             "description",
             "accessibility",
             "max_persons",

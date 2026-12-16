@@ -4,7 +4,7 @@ Every implementation task is done test first: write the failing tests, then the 
 
 - [x] 1.1 Restore a production dump into a database of its own and run the check queries (`production-check.sql`)
 - [x] 1.2 Note the result in the design ("Production data")
-- [ ] 1.3 Decide what happens to the 3 messages on item bookings (before group 9)
+- [x] 1.3 Decide what happens to the 3 messages on item bookings (before group 9): not carried over, deleted with their item bookings (design, "Messages on item bookings")
 
 ## 2. App and switch
 
@@ -69,22 +69,22 @@ Every implementation task is done test first: write the failing tests, then the 
 - [x] 8.6 Translations: extract, translate German and French, compile
 - [ ] 8.7 Full test suite with coverage of at least 95 % and pre-commit; fix all errors. Done: 1805 tests and pre-commit pass, `lending` is covered completely. Open: the total is 93.95 % (90.76 % before this change); what is missing lies outside lending, mostly the door lock service
 - [x] 8.8 Run the migrations on a fresh copy of production and compare loans, lines and totals with the old data
-- [ ] 8.9 Backup, deploy, compare again on production
+- [x] 8.9 Backup, deploy, compare again on production. Deployed on 2026-12-15; compared on a dump of production of 2026-12-16 (design, "Production data")
 
 ## 9. Cleanup
 
-- [ ] 9.1 Migration tests for the cleanup: converts the items, loans and lines that are missing (`convert_loans`, not the configuration), stops on an item booking without a line, deletes item bookings, groups, lendable resources with images and old slots, detaches and deletes restrictions, deletes unused daily-rate compensations; room bookings, rooms and other compensations unchanged
-- [ ] 9.2 Data migrations for the cleanup in `lending`, `bookings` and `resources`, separate from the schema migrations
-- [ ] 9.3 `bookings`: remove `booking_group`, `quantity`, `is_item_booking`, the index, `BookingGroup` with its admin and the booking inline; overlap constraint for every confirmed booking with a test; schema migration
-- [ ] 9.4 `resources`: remove the type choice, `quantity_available` and `daily_rate` from models, forms, admin and the manager templates; rewrite the check constraint of the free bookings flag; schema migration; tests
-- [ ] 9.5 `providers`: remove `LendingTimeSlot`; migration
-- [ ] 9.6 Remove the item excludes and adapt their tests: invoice list and bundles (`bookings/services.py`, `views.py`, `tasks.py`), reminder and monthly overview commands, resources of a user, dashboard bookings, the bookings list exclude of 8.4, `CUSTOM_EMAIL_RESOURCE_TYPES`
-- [ ] 9.7 Home statistics count bookings of rooms; booking report offers rooms and parking lots; tests that a loan changes neither, nor the invoice list, the reminders and the free bookings
-- [ ] 9.8 Translations; full test suite with coverage of at least 95 % and pre-commit; fix all errors
-- [ ] 9.9 Run the cleanup on a fresh copy of production; backup, deploy
+- [x] 9.1 Migration tests for the cleanup: converts the items, loans and lines that are missing (`convert_loans`, not the configuration), stops on an item booking without a line, deletes item bookings with their messages, groups, lendable resources with images and old slots, detaches and deletes restrictions, deletes unused daily-rate compensations; room bookings, rooms and other compensations unchanged
+- [x] 9.2 Data migrations for the cleanup in `lending`, `bookings` and `resources`, separate from the schema migrations
+- [x] 9.3 `bookings`: remove `booking_group`, `quantity`, `is_item_booking`, the index, `BookingGroup` with its admin and the booking inline; overlap constraint for every confirmed booking with a test; schema migration
+- [x] 9.4 `resources`: remove the type choice, `quantity_available` and `daily_rate` from models, forms, admin and the manager templates; rewrite the check constraint of the free bookings flag; schema migration; tests
+- [x] 9.5 `providers`: remove `LendingTimeSlot`; migration
+- [x] 9.6 Remove the item excludes and adapt their tests: invoice list and bundles (`bookings/services.py`, `views.py`, `tasks.py`), reminder and monthly overview commands, resources of a user, dashboard bookings, the bookings list exclude of 8.4, `CUSTOM_EMAIL_RESOURCE_TYPES`
+- [x] 9.7 Home statistics count bookings of rooms; booking report offers rooms and parking lots; tests that a loan changes neither, nor the invoice list, the reminders and the free bookings
+- [ ] 9.8 Translations; full test suite with coverage of at least 95 % and pre-commit; fix all errors. Done: 1969 tests and pre-commit pass on a checkout with this change only, `lending` is covered completely, no text to translate was added. Open: the total is 94.44 %; what is missing lies outside lending, mostly the door lock service
+- [ ] 9.9 Run the cleanup on a fresh copy of production; backup, deploy. Done: run on a dump of production of 2026-12-16 (design, "Production data"). Open: backup, deploy
 
 ## 10. Records
 
 - [x] 10.1 ADR 0030 written, ADR 0022 marked as superseded
 - [x] 10.2 `README.md`: `LENDING_ENABLED`; release note on the new addresses, the lending setting of organization groups and the lower number of bookings on the home page
-- [ ] 10.3 Rewrite `add-manager-edit-item-bookings` against `Loan` and drop its changes to the quota
+- [x] 10.3 Rewrite `add-manager-edit-item-bookings` against `Loan` and drop its changes to the quota

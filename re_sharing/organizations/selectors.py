@@ -70,17 +70,9 @@ def get_user_by_email(email: str) -> User | None:
         return None
 
 
-CUSTOM_EMAIL_RESOURCE_TYPES = (
-    Resource.ResourceTypeChoices.ROOM,
-    Resource.ResourceTypeChoices.PARKING_LOT,
-)
-
-
 def get_custom_email_filterable_resources() -> QuerySet[Resource]:
-    """Rooms and parking lots that can be used as a filter for custom emails."""
-    return Resource.objects.filter(type__in=CUSTOM_EMAIL_RESOURCE_TYPES).order_by(
-        "type", "name"
-    )
+    """The resources that can be used as a filter for custom emails."""
+    return Resource.objects.order_by("type", "name")
 
 
 def _confirmed_booking_filter(
@@ -94,8 +86,8 @@ def _confirmed_booking_filter(
     statistics: confirmed bookings whose start lies within the inclusive day
     range [from_date, to_date] (project time zone) on the given resources.
 
-    An omitted bound is open. Empty resource_ids means all resources. Resource
-    IDs that are not rooms or parking lots are ignored.
+    An omitted bound is open. Empty resource_ids means all resources. IDs
+    that belong to no resource are ignored.
 
     Args:
         prefix: Lookup prefix when filtering through a relation
@@ -112,9 +104,7 @@ def _confirmed_booking_filter(
         booking_filter &= Q(**{f"{prefix}timespan__startswith__lte": end})
 
     if resource_ids:
-        resources = Resource.objects.filter(
-            id__in=resource_ids, type__in=CUSTOM_EMAIL_RESOURCE_TYPES
-        )
+        resources = Resource.objects.filter(id__in=resource_ids)
         booking_filter &= Q(**{f"{prefix}resource__in": resources})
 
     return booking_filter

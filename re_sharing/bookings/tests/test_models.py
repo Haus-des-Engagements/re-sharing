@@ -1,6 +1,8 @@
 from datetime import timedelta
 
 import pytest
+from django.db import IntegrityError
+from django.db import transaction
 from django.test import TestCase
 from django.utils import timezone
 
@@ -254,3 +256,30 @@ class FreeBookingsFieldDefaultsTest(TestCase):
 
         assert booking_series.is_quota_priced is False
         assert booking_series.fallback_compensation is None
+
+
+class OverlappingBookingsTest(TestCase):
+    """No two confirmed bookings of a resource overlap, whatever is booked."""
+
+    def setUp(self):
+        self.start = timezone.now() + timedelta(days=3)
+        self.confirmed = BookingFactory(
+            status=BookingStatus.CONFIRMED,
+            timespan=(self.start, self.start + timedelta(hours=2)),
+        )
+
+    def _second(self, **fields):
+        start = self.start + timedelta(hours=1)
+        return BookingFactory(timespan=(start, start + timedelta(hours=2)), **fields)
+
+    def test_second_confirmed_booking_is_rejected(self):
+        with pytest.raises(IntegrityError), transaction.atomic():
+            self._second(
+                resource=self.confirmed.resource, status=BookingStatus.CONFIRMED
+            )
+
+    def test_pending_booking_and_other_resource_are_accepted(self):
+        self._second(resource=self.confirmed.resource, status=BookingStatus.PENDING)
+        self._second(status=BookingStatus.CONFIRMED)
+
+        assert Booking.objects.count() == 3  # noqa: PLR2004

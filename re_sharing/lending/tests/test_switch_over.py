@@ -103,6 +103,18 @@ class TestLendingSwitchedOff(TestCase):
     def test_every_page_is_not_found_for_visitors(self):
         self._assert_not_found_everywhere()
 
+    def test_old_addresses_are_not_found(self):
+        loan = LoanFactory()
+        for address in (
+            "/bookings/items/",
+            "/bookings/items/preview/",
+            f"/bookings/items/{loan.slug}/",
+            "/bookings/manager/items/",
+            f"/bookings/manager/items/{loan.slug}/",
+        ):
+            response = self.client.get(address)
+            assert response.status_code == HTTPStatus.NOT_FOUND, address
+
     def test_every_page_is_not_found_for_managers_and_staff(self):
         user = ManagerFactory(user=UserFactory(is_staff=True, is_superuser=True)).user
         self.client.force_login(user)

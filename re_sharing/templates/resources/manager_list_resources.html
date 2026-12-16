@@ -55,7 +55,6 @@
             <th>{% trans "Name" %}</th>
             <th>{% trans "Type" %}</th>
             <th>{% trans "Location" %}</th>
-            <th class="text-center">{% trans "Qty" %}</th>
             <th class="text-center">{% trans "Private" %}</th>
             <th></th>
           </tr>
@@ -68,7 +67,6 @@
               </td>
               <td>{{ resource.get_type_display }}</td>
               <td>{{ resource.location.name|default:"—" }}</td>
-              <td class="text-center">{{ resource.quantity_available|default:"—" }}</td>
               <td class="text-center">
                 {% if resource.is_private %}
                   <span class="badge bg-warning text-dark">{% trans "Private" %}</span>
@@ -85,7 +83,7 @@
             </tr>
           {% empty %}
             <tr>
-              <td colspan="6" class="text-center text-muted py-4">{% trans "No resources found." %}</td>
+              <td colspan="5" class="text-center text-muted py-4">{% trans "No resources found." %}</td>
             </tr>
           {% endfor %}
         </tbody>

@@ -159,7 +159,7 @@ A loan keeps the slug of its booking group. The old GET routes under `/bookings/
 | group ids 1 and 4 in the code | `can_borrow_equipment` set on these groups, where they exist |
 | title, attendees, activity, access code, compensation, `uses_free_booking`, series, import id, invoice address | dropped: placeholders |
 | location of a lendable resource | dropped: not shown for items, and all items share one |
-| messages on item bookings | not carried over, see open questions |
+| messages on item bookings | not carried over; the cleanup deletes them with their item bookings, see "Messages on item bookings" |
 | audit log entries of item bookings and groups | stay in the log under the old ids |
 
 An item booking is a booking with `is_item_booking` or on a lendable resource. A booking with the flag on a room stops the conversion, because it has no item to refer to; the check of decision 11 finds none on production. A booking group without item bookings has no period and is not converted.
@@ -170,7 +170,7 @@ After the cleanup, a compensation is deleted when it has a daily rate, no hourly
 
 1. **Check on a copy of production.** The queries in `production-check.sql` count what the conversion will meet: groups, item bookings and items, items with several different daily rates, item bookings with messages, invoice numbers or a filled invoice address, bookings where flag and resource type disagree, series on lendable items, lines of one group with different timespans or organizations. They are run on a restored dump, and the conversion itself is run on that copy before each deployment. A command for production was planned first and dropped: the dump answers the same questions without a deployment of its own.
 2. **Conversion** (first deployment). `lending/conversion.py`, written against historical models and called by the migration, converts everything of decision 10. It skips what is already converted (matched by uuid; time slots and closures by their content) and never changes an existing item, loan or line, so it can run again after lending has been used. After it ran it checks that every item booking has a line and that the lines it made amount to the sum of their bookings; otherwise the migration fails and nothing is kept. `production-compare.sql` then compares old and new tables field by field, on the copy and on production.
-3. **Cleanup** (second deployment). Converts items, loans and lines once more for anything created in between, but not the configuration: slots, closures and eligible groups may have been changed on purpose since. It refuses to continue if an item booking has no line, then deletes the old rows and drops the fields. Data changes and schema changes are separate migrations: Postgres refuses to alter a table with pending deferred foreign key checks from the same transaction.
+3. **Cleanup** (second deployment). Converts items, loans and lines once more for anything created in between, but not the configuration: slots, closures and eligible groups may have been changed on purpose since. It refuses to continue if an item booking has no line or a lendable resource has no item, then deletes the old rows and drops the fields. The check runs again in each migration that deletes, so a row added between two steps stops the cleanup as well. A booking of a room that belongs to a booking group is no loan: it is detached from the group and kept. Data changes and schema changes are separate migrations: Postgres refuses to alter a table with pending deferred foreign key checks from the same transaction.
 
 *Alternative:* one deployment that converts and deletes at once is less work, but a conversion mistake is then only fixable from a backup. With two steps the old rows stay until the new ones have been looked at.
 
@@ -221,6 +221,20 @@ Checked on a copy of production of 2026-12-08:
 
 The conversion was run on a copy of this dump: 29 items with 72 images, 137 loans (127 confirmed, 10 cancelled), 334 lines of which 266 carry a daily rate, 4 time slots, 1 closure, groups 1 and 4 marked. Old and new amounts are 2716.25 € in total and 1817.25 € without cancelled lines. `production-compare.sql` found no item, image, loan or line that differs from its source, and a second run changed nothing.
 
+First deployment on production on 2026-12-15. Checked on a dump of production of 2026-12-16: 29 items with 72 images, 140 loans (130 confirmed, 10 cancelled), 346 lines of which 278 carry a daily rate, 4 time slots, 1 closure, groups 1 and 4 marked. Old and new amounts are 2808.75 € in total and 1909.75 € without cancelled lines. `production-compare.sql` found no item, image, loan or line that differs from its source. Lending has been paused since the deployment, so no loan, line or item and no old item booking or booking group has been created or changed after the conversion.
+
+The cleanup was run on that dump on 2026-12-16; its migrations took five seconds. It deleted the 346 item bookings with their 3 messages, the 140 booking groups, the 29 lendable resources with their 72 images, the 4 old time slots, the restriction that covered items only and the 4 compensations with a daily rate. Compared before and after by count and by a checksum over their fields: the 32902 bookings of rooms and parking lots, the 17 resources with their 15 images, the other 17 compensations and their links to rooms, the other 9 restrictions, the 638 messages on room bookings, the managers' links to rooms, the booking series, the email log and all lending tables are unchanged. The home page, the bookings, invoice and resource pages of the managers, the booking report, the custom email page and the lending pages open on the result.
+
+## Messages on item bookings
+
+Decided on 2026-12-16: the messages on item bookings are not carried over. The cleanup deletes them together with their item bookings.
+
+Checked again on a dump of production of 2026-12-16: there are still exactly 3, of 641 booking messages in total, on 2 confirmed loans. All were written by the borrower and ask about pickup and return of a loan whose period has ended; none has a stored reply. Loans have no messages, and nothing else in lending holds one.
+
+*Alternatives:* building the comments of the follow-up change first, only to carry over three questions that are settled, delays the cleanup for nothing a user would look up. A file kept next to the application would be a second place to care for; the database backup taken before the cleanup holds the messages anyway.
+
+A message written on an item booking before the cleanup is deleted in the same way. Few are expected: after the first deployment the bookings list no longer shows item bookings, so their pages are only reached by an old link.
+
 ## Open Questions
 
-- The 3 messages on item bookings have no place yet: loans have no messages, and the cleanup deletes item bookings with their messages. To decide before the cleanup: build the comments of the follow-up change first and carry them over, or keep them as a file.
+None.

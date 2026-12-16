@@ -596,30 +596,6 @@ def test_filter_bookings_list(
 
 
 @pytest.mark.django_db()
-def test_filter_bookings_list_leaves_out_borrowed_items():
-    """Borrowed items are listed with the loans, not with the bookings."""
-    user = UserFactory()
-    org = OrganizationFactory()
-    BookingPermissionFactory(
-        organization=org, user=user, status=BookingPermission.Status.CONFIRMED
-    )
-    in_a_week = timezone.localdate() + timezone.timedelta(days=7)
-    room_booking = BookingFactory(organization=org, start_date=in_a_week)
-    BookingFactory(organization=org, start_date=in_a_week, is_item_booking=True)
-
-    bookings, _organizations = filter_bookings_list(
-        organization="all",
-        show_past_bookings=True,
-        status="all",
-        user=user,
-        hide_recurring_bookings=False,
-        page_number=1,
-    )
-
-    assert list(bookings) == [room_booking]
-
-
-@pytest.mark.django_db()
 @pytest.mark.parametrize(
     (
         "show_past_bookings",

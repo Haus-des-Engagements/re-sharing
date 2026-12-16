@@ -372,10 +372,9 @@ class TestManagerListResourcesView(TestCase):
             type=Resource.ResourceTypeChoices.ROOM,
             location=self.location1,
         )
-        self.item = ResourceFactory(
-            type=Resource.ResourceTypeChoices.LENDABLE_ITEM,
+        self.parking_lot = ResourceFactory(
+            type=Resource.ResourceTypeChoices.PARKING_LOT,
             location=self.location2,
-            quantity_available=5,
         )
 
     def test_requires_manager(self):
@@ -394,21 +393,33 @@ class TestManagerListResourcesView(TestCase):
         response = self.client.get(reverse(self.URL))
         pks = [r.pk for r in response.context["resources"]]
         assert self.room.pk in pks
-        assert self.item.pk in pks
+        assert self.parking_lot.pk in pks
 
     def test_filter_by_type(self):
         self.client.force_login(self.manager_user)
-        response = self.client.get(reverse(self.URL), {"type": "lendable_item"})
+        response = self.client.get(reverse(self.URL), {"type": "parking_lot"})
         pks = [r.pk for r in response.context["resources"]]
-        assert self.item.pk in pks
+        assert self.parking_lot.pk in pks
         assert self.room.pk not in pks
+
+    def test_offers_rooms_and_parking_lots_and_shows_no_stock(self):
+        """Lendable items are managed in lending."""
+        self.client.force_login(self.manager_user)
+        response = self.client.get(reverse(self.URL))
+        assert [
+            value for value, _label in response.context["resource_type_choices"]
+        ] == [
+            "room",
+            "parking_lot",
+        ]
+        self.assertNotContains(response, "Qty")
 
     def test_filter_by_location(self):
         self.client.force_login(self.manager_user)
         response = self.client.get(reverse(self.URL), {"location": self.location1.slug})
         pks = [r.pk for r in response.context["resources"]]
         assert self.room.pk in pks
-        assert self.item.pk not in pks
+        assert self.parking_lot.pk not in pks
 
     def test_locations_in_context(self):
         self.client.force_login(self.manager_user)
@@ -431,13 +442,10 @@ class TestManagerShowResourceView(TestCase):
         self.manager_user = UserFactory()
         ManagerFactory(user=self.manager_user)
 
-        self.resource = ResourceFactory(
-            type=Resource.ResourceTypeChoices.LENDABLE_ITEM,
-            quantity_available=3,
-        )
+        self.resource = ResourceFactory(type=Resource.ResourceTypeChoices.ROOM)
         self.compensation = CompensationFactory(
             resource=[self.resource],
-            daily_rate=10,
+            hourly_rate=10,
         )
 
     def test_requires_manager(self):
@@ -486,13 +494,12 @@ class TestManagerEditCompensationView(TestCase):
         self.manager_user = UserFactory()
         ManagerFactory(user=self.manager_user)
 
-        self.resource = ResourceFactory(type=Resource.ResourceTypeChoices.LENDABLE_ITEM)
+        self.resource = ResourceFactory(type=Resource.ResourceTypeChoices.ROOM)
         self.compensation = CompensationFactory(
             resource=[self.resource],
             name="Old Name",
             conditions="Old conditions",
-            hourly_rate=None,
-            daily_rate=10,
+            hourly_rate=10,
         )
 
     def _url(self):
@@ -516,6 +523,16 @@ class TestManagerEditCompensationView(TestCase):
         assert "form" in response.context
         assert response.context["form"].instance == self.compensation
 
+    def test_form_has_an_hourly_rate_and_no_daily_rate(self):
+        self.client.force_login(self.manager_user)
+        response = self.client.get(self._url())
+        assert list(response.context["form"].fields) == [
+            "name",
+            "conditions",
+            "hourly_rate",
+            "is_active",
+        ]
+
     def test_shows_affected_resources_warning(self):
         """Edit page lists all resources linked to this compensation."""
         other_resource = ResourceFactory()
@@ -531,14 +548,14 @@ class TestManagerEditCompensationView(TestCase):
             data={
                 "name": "Updated Name",
                 "conditions": "New conditions",
-                "daily_rate": "15.00",
+                "hourly_rate": "15",
                 "is_active": True,
             },
         )
         assert response.status_code == HTTPStatus.FOUND
         self.compensation.refresh_from_db()
         assert self.compensation.name == "Updated Name"
-        assert str(self.compensation.daily_rate) == "15.00"
+        assert self.compensation.hourly_rate == 15  # noqa: PLR2004
 
     def test_invalid_post_shows_form_again(self):
         self.client.force_login(self.manager_user)
@@ -687,7 +704,7 @@ class TestManagerCreateCompensationView(TestCase):
             data={
                 "name": "New Comp",
                 "conditions": "",
-                "daily_rate": "5.00",
+                "hourly_rate": "5",
                 "is_active": True,
             },
         )
@@ -700,7 +717,7 @@ class TestManagerCreateCompensationView(TestCase):
             data={
                 "name": "New Comp",
                 "conditions": "",
-                "daily_rate": "5.00",
+                "hourly_rate": "5",
                 "is_active": True,
             },
         )
@@ -724,10 +741,9 @@ class TestManagerEditResourceView(TestCase):
         self.location = LocationFactory()
         self.resource = ResourceFactory(
             name="Old Name",
-            type=Resource.ResourceTypeChoices.LENDABLE_ITEM,
+            type=Resource.ResourceTypeChoices.ROOM,
             location=self.location,
             is_private=False,
-            quantity_available=2,
         )
 
     def _url(self):
@@ -752,17 +768,16 @@ class TestManagerEditResourceView(TestCase):
             self._url(),
             data={
                 "name": "New Name",
-                "type": Resource.ResourceTypeChoices.LENDABLE_ITEM,
+                "type": Resource.ResourceTypeChoices.PARKING_LOT,
                 "location": self.location.pk,
                 "is_private": True,
-                "quantity_available": 5,
             },
         )
         assert response.status_code == HTTPStatus.FOUND
         self.resource.refresh_from_db()
         assert self.resource.name == "New Name"
         assert self.resource.is_private is True
-        assert self.resource.quantity_available == 5  # noqa: PLR2004
+        assert self.resource.type == Resource.ResourceTypeChoices.PARKING_LOT
 
     def test_post_redirects_to_detail(self):
         self.client.force_login(self.manager_user)
@@ -770,10 +785,9 @@ class TestManagerEditResourceView(TestCase):
             self._url(),
             data={
                 "name": "New Name",
-                "type": Resource.ResourceTypeChoices.LENDABLE_ITEM,
+                "type": Resource.ResourceTypeChoices.ROOM,
                 "location": self.location.pk,
                 "is_private": False,
-                "quantity_available": 1,
             },
         )
         assert response.status_code == HTTPStatus.FOUND
@@ -894,10 +908,9 @@ class TestManagerCreateResourceView(TestCase):
     def _valid_data(self):
         return {
             "name": "Brand New Resource",
-            "type": Resource.ResourceTypeChoices.LENDABLE_ITEM,
+            "type": Resource.ResourceTypeChoices.ROOM,
             "location": self.location.pk,
             "is_private": False,
-            "quantity_available": 1,
         }
 
     def test_requires_manager(self):
@@ -913,6 +926,16 @@ class TestManagerCreateResourceView(TestCase):
         assert response.status_code == HTTPStatus.OK
         assert "form" in response.context
         assert response.context["form"].instance.pk is None
+
+    def test_form_offers_rooms_and_parking_lots_and_has_no_stock(self):
+        """Lendable items are created in lending."""
+        self.client.force_login(self.manager_user)
+        form = self.client.get(reverse(self.URL)).context["form"]
+        assert [value for value, _label in form.fields["type"].choices if value] == [
+            "room",
+            "parking_lot",
+        ]
+        assert "quantity_available" not in form.fields
 
     def test_post_creates_resource_and_redirects(self):
         self.client.force_login(self.manager_user)

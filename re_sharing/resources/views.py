@@ -146,12 +146,6 @@ def planner_view(request):
         resources = request.user.get_resources()
     else:
         resources = Resource.objects.filter(is_private=False)
-    resources = resources.filter(
-        type__in=[
-            Resource.ResourceTypeChoices.ROOM,
-            Resource.ResourceTypeChoices.PARKING_LOT,
-        ]
-    )
     # Filter resources by location if specified
     if location_slug:
         resources = resources.filter(location__slug=location_slug)

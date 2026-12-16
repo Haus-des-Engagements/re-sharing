@@ -232,47 +232,6 @@ class BookingSeries(TimeStampedModel):
         return frequency + ", " + ends
 
 
-class BookingGroup(TimeStampedModel):
-    """Bookings of lendable items that were booked together. Lending has moved
-    to the lending app; the rows stay until they are removed after the conversion."""
-
-    uuid = UUIDField(default=uuid.uuid4, editable=False)
-    slug = AutoSlugField(populate_from="uuid", editable=False)
-    organization = ForeignKey(
-        Organization,
-        verbose_name=_("Organization"),
-        on_delete=PROTECT,
-        related_name="bookinggroups_of_organization",
-        related_query_name="bookinggroup_of_organization",
-    )
-    user = ForeignKey(
-        User,
-        verbose_name=_("User"),
-        on_delete=PROTECT,
-        related_name="bookinggroups_of_user",
-        related_query_name="bookinggroup_of_user",
-    )
-    status = IntegerField(verbose_name=_("Status"), choices=BookingStatus.choices)
-
-    class Meta:
-        verbose_name = _("Booking group")
-        verbose_name_plural = _("Booking groups")
-        ordering = ["-created"]
-
-    def __str__(self):
-        return str(self.slug)
-
-    @property
-    def total_amount(self):
-        """Calculate total amount from all child bookings."""
-        from django.db.models import Sum
-
-        return (
-            self.bookings_of_bookinggroup.aggregate(total=Sum("total_amount"))["total"]
-            or 0
-        )
-
-
 def _generate_booking_access_code() -> str:
     """Generate a random 6-digit access code (no zeros, cannot start with '12')."""
     digits = "123456789"
@@ -318,21 +277,6 @@ class Booking(TimeStampedModel):
         related_query_name="booking_of_bookingseries",
         null=True,
         blank=True,
-    )
-    booking_group = ForeignKey(
-        BookingGroup,
-        verbose_name=_("Booking group"),
-        on_delete=CASCADE,
-        related_name="bookings_of_bookinggroup",
-        related_query_name="booking_of_bookinggroup",
-        null=True,
-        blank=True,
-        help_text=_("Groups lendable items booked together."),
-    )
-    quantity = PositiveIntegerField(
-        _("Quantity"),
-        default=1,
-        help_text=_("Number of items booked. Only applicable for lendable items."),
     )
     # These fields are only stored for potential DST (Dailight Saving Time) problems.
     start_date = DateField(_("Start date"))
@@ -381,13 +325,6 @@ class Booking(TimeStampedModel):
         max_length=256,
         blank=True,
     )
-    is_item_booking = BooleanField(
-        _("Is item booking"),
-        default=False,
-        help_text=_(
-            "True for lendable item bookings. Used to exclude from overlap constraint."
-        ),
-    )
     access_code = CharField(
         _("Code"), max_length=256, blank=True, default=_generate_booking_access_code
     )
@@ -401,7 +338,6 @@ class Booking(TimeStampedModel):
             Index(fields=["resource"]),
             Index(fields=["organization"]),
             Index(fields=["booking_series"]),
-            Index(fields=["booking_group"]),
         ]
 
         constraints = [
@@ -415,9 +351,7 @@ class Booking(TimeStampedModel):
                     ("timespan", RangeOperators.OVERLAPS),
                     ("resource", RangeOperators.EQUAL),
                 ],
-                # Only apply to confirmed, non-item bookings (rooms/parking lots)
-                # Lendable items are validated in service layer (quantity-based)
-                condition=Q(status=2) & Q(is_item_booking=False),
+                condition=Q(status=2),
             ),
         ]
 
@@ -483,4 +417,3 @@ class BookingMessage(TimeStampedModel):
 
 auditlog.register(Booking, exclude_fields=["created, updated"])
 auditlog.register(BookingSeries, exclude_fields=["created, updated"])
-auditlog.register(BookingGroup, exclude_fields=["created, updated"])

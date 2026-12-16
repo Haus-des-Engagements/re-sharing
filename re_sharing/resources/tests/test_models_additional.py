@@ -107,13 +107,9 @@ def test_compensation_str():
     comp1 = CompensationFactory(name="Comp1", hourly_rate=10)
     assert str(comp1) == "Comp1 (10 €/h)"
 
-    # Test with daily rate
-    comp2 = CompensationFactory(name="Comp2", hourly_rate=None, daily_rate=50)
-    assert str(comp2) == "Comp2 (50 €/day)"
-
-    # Test without any rate
-    comp3 = CompensationFactory(name="Comp3", hourly_rate=None, daily_rate=None)
-    assert str(comp3) == "Comp3"
+    # Test without a rate
+    comp2 = CompensationFactory(name="Comp2", hourly_rate=None)
+    assert str(comp2) == "Comp2"
 
 
 @pytest.mark.django_db()

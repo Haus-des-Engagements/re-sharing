@@ -18,7 +18,6 @@ from re_sharing.organizations.models import BookingPermission
 from re_sharing.organizations.models import Organization
 from re_sharing.organizations.services import user_has_bookingpermission
 from re_sharing.providers.decorators import manager_required
-from re_sharing.resources.models import Resource
 from re_sharing.utils.models import BookingStatus
 
 from .forms import BookingForm
@@ -684,17 +683,13 @@ def create_org_draft_invoice_view(
     organization = get_object_or_404(Organization, slug=organization_slug)
 
     # Check that there are bundleable uninvoiced bookings
-    bundleable_bookings = (
-        Booking.objects.filter(
-            organization=organization,
-            status=BookingStatus.CONFIRMED,
-            total_amount__gt=0,
-            invoice_number="",
-            timespan__endswith__lt=timezone.now(),
-        )
-        .exclude(resource__type=Resource.ResourceTypeChoices.LENDABLE_ITEM)
-        .exclude(invoice_address__contains={"single_invoice": True})
-    )
+    bundleable_bookings = Booking.objects.filter(
+        organization=organization,
+        status=BookingStatus.CONFIRMED,
+        total_amount__gt=0,
+        invoice_number="",
+        timespan__endswith__lt=timezone.now(),
+    ).exclude(invoice_address__contains={"single_invoice": True})
 
     if not bundleable_bookings.exists():
         return HttpResponse(
@@ -718,17 +713,13 @@ def create_org_einvoice_view(
 
     organization = get_object_or_404(Organization, slug=organization_slug)
 
-    bundleable_bookings = (
-        Booking.objects.filter(
-            organization=organization,
-            status=BookingStatus.CONFIRMED,
-            total_amount__gt=0,
-            invoice_number="",
-            timespan__endswith__lt=timezone.now(),
-        )
-        .exclude(resource__type=Resource.ResourceTypeChoices.LENDABLE_ITEM)
-        .exclude(invoice_address__contains={"single_invoice": True})
-    )
+    bundleable_bookings = Booking.objects.filter(
+        organization=organization,
+        status=BookingStatus.CONFIRMED,
+        total_amount__gt=0,
+        invoice_number="",
+        timespan__endswith__lt=timezone.now(),
+    ).exclude(invoice_address__contains={"single_invoice": True})
 
     if not bundleable_bookings.exists():
         return HttpResponse(

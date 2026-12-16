@@ -3,17 +3,9 @@ from django.test import TestCase
 from re_sharing.bookings.tests.factories import BookingFactory
 from re_sharing.organizations.tests.factories import OrganizationFactory
 from re_sharing.organizations.tests.factories import OrganizationGroupFactory
-from re_sharing.providers.models import LendingTimeSlot
 from re_sharing.providers.tests.factories import ManagerFactory
 from re_sharing.resources.tests.factories import ResourceFactory
 from re_sharing.users.tests.factories import UserFactory
-
-
-class OldLendingTimeSlotTest(TestCase):
-    def test_text_of_a_slot_kept_until_its_removal(self):
-        slot = LendingTimeSlot(slot_type="pickup", weekday=0)
-
-        assert str(slot) == "pickup 0"
 
 
 class ManagerFactoryTest(TestCase):

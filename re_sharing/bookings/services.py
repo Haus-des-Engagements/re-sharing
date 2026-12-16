@@ -587,12 +587,8 @@ def filter_bookings_list(  # noqa: PLR0913
         "user",
         "booking_series",
     ]
-    bookings = (
-        Booking.objects.filter(organization__in=organizations)
-        # borrowed items are listed with the loans; they are bookings until the
-        # old lending data is removed
-        .filter(is_item_booking=False)
-        .prefetch_related(*related_fields)
+    bookings = Booking.objects.filter(organization__in=organizations).prefetch_related(
+        *related_fields
     )
     if not show_past_bookings:
         bookings = bookings.filter(timespan__endswith__gte=timezone.now())
@@ -862,9 +858,7 @@ def manager_filter_invoice_bookings_list(  # noqa: PLR0913
     invoice_address_filter="all",
     timespan_filter="past",
 ):
-    resources = Resource.objects.exclude(
-        type=Resource.ResourceTypeChoices.LENDABLE_ITEM
-    )
+    resources = Resource.objects.all()
     related_fields = [
         "organization",
         "resource__compensations_of_resource",
@@ -875,7 +869,6 @@ def manager_filter_invoice_bookings_list(  # noqa: PLR0913
     bookings = (
         Booking.objects.filter(total_amount__gt=0)
         .filter(status=BookingStatus.CONFIRMED)
-        .exclude(resource__type=Resource.ResourceTypeChoices.LENDABLE_ITEM)
         .prefetch_related(*related_fields)
     )
     if organization_search:
@@ -1062,16 +1055,12 @@ def get_organizations_with_bundleable_bookings(
     """Get organizations that have past uninvoiced bookings eligible for bundling."""
     from django.db.models import Count
 
-    bookings_qs = (
-        Booking.objects.filter(
-            status=BookingStatus.CONFIRMED,
-            total_amount__gt=0,
-            invoice_number="",
-            timespan__endswith__lt=timezone.now(),
-        )
-        .exclude(resource__type=Resource.ResourceTypeChoices.LENDABLE_ITEM)
-        .exclude(invoice_address__contains={"single_invoice": True})
-    )
+    bookings_qs = Booking.objects.filter(
+        status=BookingStatus.CONFIRMED,
+        total_amount__gt=0,
+        invoice_number="",
+        timespan__endswith__lt=timezone.now(),
+    ).exclude(invoice_address__contains={"single_invoice": True})
 
     if organization_search:
         bookings_qs = bookings_qs.filter(

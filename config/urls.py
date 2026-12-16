@@ -9,6 +9,7 @@ from django.views.generic import RedirectView
 from django.views.generic import TemplateView
 
 from re_sharing.dashboards.views import home_view
+from re_sharing.lending.decorators import lending_enabled_required
 
 urlpatterns = [
     path("", home_view, name="home"),
@@ -25,12 +26,15 @@ urlpatterns = [
     path("resources/", include("re_sharing.resources.urls", namespace="resources")),
     path("accounts/", include("allauth.urls")),
     # Your stuff: custom urls includes go here
-    # Lending moved from the bookings into an app of its own; old links keep working.
+    # Lending moved from the bookings into an app of its own; old links keep
+    # working, unless lending is switched off.
     *[
         path(
             old_route,
-            RedirectView.as_view(
-                pattern_name=new_name, permanent=True, query_string=True
+            lending_enabled_required(
+                RedirectView.as_view(
+                    pattern_name=new_name, permanent=True, query_string=True
+                )
             ),
         )
         for old_route, new_name in [

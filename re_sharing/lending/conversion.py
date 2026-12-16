@@ -6,6 +6,10 @@ It is called from migrations with the models of the migration state (`apps`)
 and therefore imports no models. It can run any number of times: everything
 is matched by its uuid (or, for configuration, by its content), what exists
 is left as it is, what is missing is added.
+
+The first deployment converted everything. The cleanup converts items, loans
+and lines once more, checks that nothing is left unconverted and only then
+deletes the old data.
 """
 
 from collections import defaultdict
@@ -133,7 +137,8 @@ def _daily_rate(apps, resource):
     return compensation.daily_rate if compensation else None
 
 
-def _item_bookings(apps):
+def item_bookings(apps):
+    """An item booking is marked as one or is on a lendable resource."""
     return apps.get_model("bookings", "Booking").objects.filter(
         Q(is_item_booking=True) | Q(resource__type=LENDABLE_ITEM)
     )
@@ -146,7 +151,7 @@ def _convert_bookings(apps, items) -> list:
     already_converted = set(lines.values_list("uuid", flat=True))
 
     of_group, without_group = defaultdict(list), []
-    bookings = _item_bookings(apps).select_related("compensation").order_by("pk")
+    bookings = item_bookings(apps).select_related("compensation").order_by("pk")
     for booking in bookings:
         if booking.uuid in already_converted:
             continue
@@ -236,14 +241,8 @@ def _convert_booking(apps, booking, loan, items):
 def _verify(apps, converted):
     """Every item booking has a line, and the lines made in this run amount to
     what their bookings amounted to."""
-    bookings = _item_bookings(apps)
+    check_item_bookings_are_converted(apps)
     lines = apps.get_model("lending", "LoanLine").objects
-    booking_count = bookings.count()
-    line_count = lines.filter(uuid__in=bookings.values("uuid")).count()
-    if booking_count != line_count:
-        message = f"{booking_count} item bookings, but {line_count} lines for them."
-        raise ConversionError(message)
-
     booked = sum(
         (booking.total_amount or Decimal("0.00") for booking, _line in converted),
         Decimal("0.00"),
@@ -253,4 +252,30 @@ def _verify(apps, converted):
     )["total"] or Decimal("0.00")
     if booked != lent:
         message = f"The item bookings amount to {booked}, their lines to {lent}."
+        raise ConversionError(message)
+
+
+# ---- before the old data is deleted -------------------------------------------
+
+
+def check_item_bookings_are_converted(apps):
+    bookings = item_bookings(apps)
+    lines = apps.get_model("lending", "LoanLine").objects
+    booking_count = bookings.count()
+    line_count = lines.filter(uuid__in=bookings.values("uuid")).count()
+    if booking_count != line_count:
+        message = f"{booking_count} item bookings, but {line_count} lines for them."
+        raise ConversionError(message)
+
+
+def check_lendable_resources_are_converted(apps):
+    items = apps.get_model("lending", "Item").objects
+    missing = (
+        apps.get_model("resources", "Resource")
+        .objects.filter(type=LENDABLE_ITEM)
+        .exclude(uuid__in=items.values("uuid"))
+    )
+    if missing.exists():
+        names = ", ".join(missing.order_by("name").values_list("name", flat=True))
+        message = f"Lendable resources without an item: {names}."
         raise ConversionError(message)

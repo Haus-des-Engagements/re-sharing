@@ -22,7 +22,6 @@ def _uninvoiced_bookings(organization):
             timespan__endswith__lt=timezone.now(),
         )
         .exclude(invoice_address__contains={"single_invoice": True})
-        .exclude(resource__type="lendable_item")
         .select_related("resource", "compensation")
         .order_by("timespan")
     )

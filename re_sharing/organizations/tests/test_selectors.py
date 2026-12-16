@@ -402,14 +402,11 @@ class TestGetFilteredOrganizations(TestCase):
         assert self._count(resource_ids=[]) == 2  # noqa: PLR2004
         assert self._count(resource_ids=None) == 2  # noqa: PLR2004
 
-    def test_lendable_item_id_is_ignored(self):
-        item = ResourceFactory(
-            name="Beamer", type=Resource.ResourceTypeChoices.LENDABLE_ITEM
-        )
-        confirmed_booking(self.org1, self.in_range, resource=item)
-        confirmed_booking(self.org1, self.in_range, resource=room("Room A"))
+    def test_id_of_no_resource_is_ignored(self):
+        room_a = room("Room A")
+        confirmed_booking(self.org1, self.in_range, resource=room_a)
 
-        assert self._count(resource_ids=[item.id]) == 0
+        assert self._count(resource_ids=[room_a.id + 1]) == 0
 
     def test_resource_filter_combines_with_date_range(self):
         room_a = room("Room A")
@@ -443,7 +440,6 @@ class TestGetCustomEmailFilterableResources(TestCase):
         parking = ResourceFactory(
             name="Parking P", type=Resource.ResourceTypeChoices.PARKING_LOT
         )
-        ResourceFactory(name="Beamer", type=Resource.ResourceTypeChoices.LENDABLE_ITEM)
 
         result = list(get_custom_email_filterable_resources())
 

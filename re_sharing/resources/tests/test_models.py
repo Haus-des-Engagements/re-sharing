@@ -1,7 +1,6 @@
 from datetime import date
 from datetime import datetime
 from datetime import time
-from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -187,29 +186,9 @@ class CompensationFreeBookingsFlagTest(TestCase):
 
         assert "counts_against_free_bookings" in excinfo.value.error_dict
 
-    def test_flag_with_daily_rate_fails_validation(self):
-        compensation = CompensationFactory.build(
-            hourly_rate=None,
-            daily_rate=Decimal("10.00"),
-            counts_against_free_bookings=True,
-        )
-
-        with pytest.raises(ValidationError) as excinfo:
-            compensation.full_clean()
-
-        assert "counts_against_free_bookings" in excinfo.value.error_dict
-
     def test_flag_with_hourly_rate_is_rejected_by_the_database(self):
         with pytest.raises(IntegrityError), transaction.atomic():
             CompensationFactory(hourly_rate=15, counts_against_free_bookings=True)
-
-    def test_flag_with_daily_rate_is_rejected_by_the_database(self):
-        with pytest.raises(IntegrityError), transaction.atomic():
-            CompensationFactory(
-                hourly_rate=None,
-                daily_rate=Decimal("10.00"),
-                counts_against_free_bookings=True,
-            )
 
 
 class ResourceFreeBookingsExemptionTest(TestCase):

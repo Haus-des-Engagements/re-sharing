@@ -32,10 +32,6 @@
             <dd class="col-7">
               {{ resource.location.name|default:"—" }}
             </dd>
-            <dt class="col-5">{% trans "Quantity" %}</dt>
-            <dd class="col-7">
-              {{ resource.quantity_available|default:"—" }}
-            </dd>
             <dt class="col-5">{% trans "Private" %}</dt>
             <dd class="col-7">
               {% if resource.is_private %}
@@ -65,7 +61,6 @@
                 <th>{% trans "Name" %}</th>
                 <th>{% trans "Conditions" %}</th>
                 <th class="text-end">{% trans "Hourly rate" %}</th>
-                <th class="text-end">{% trans "Daily rate" %}</th>
                 <th class="text-center">{% trans "Active" %}</th>
                 <th></th>
                 <th></th>
@@ -79,13 +74,6 @@
                   <td class="text-end">
                     {% if comp.hourly_rate %}
                       {{ comp.hourly_rate }} €
-                    {% else %}
-                      —
-                    {% endif %}
-                  </td>
-                  <td class="text-end">
-                    {% if comp.daily_rate %}
-                      {{ comp.daily_rate }} €
                     {% else %}
                       —
                     {% endif %}
@@ -117,7 +105,7 @@
                 </tr>
               {% empty %}
                 <tr>
-                  <td colspan="7" class="text-center text-muted py-3">{% trans "No compensations linked yet." %}</td>
+                  <td colspan="6" class="text-center text-muted py-3">{% trans "No compensations linked yet." %}</td>
                 </tr>
               {% endfor %}
             </tbody>

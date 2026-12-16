@@ -12,7 +12,6 @@ from django.db.models import CharField
 from django.db.models import CheckConstraint
 from django.db.models import DateField
 from django.db.models import DateTimeField
-from django.db.models import DecimalField
 from django.db.models import ForeignKey
 from django.db.models import ImageField
 from django.db.models import IntegerField
@@ -110,7 +109,6 @@ class Resource(Model):
     class ResourceTypeChoices(TextChoices):
         ROOM = "room", _("Room")
         PARKING_LOT = "parking_lot", _("Parking lot")
-        LENDABLE_ITEM = "lendable_item", _("Lendable item")
 
     uuid = UUIDField(default=uuid.uuid4, editable=False)
     name = CharField(_("Title"), max_length=160)
@@ -146,12 +144,6 @@ class Resource(Model):
         default=False,
     )
     type = CharField(max_length=50, choices=ResourceTypeChoices)
-    quantity_available = PositiveIntegerField(
-        _("Quantity available"),
-        null=True,
-        blank=True,
-        help_text=_("Number of items in stock. Only applicable for lendable items."),
-    )
     exempt_from_free_bookings = BooleanField(
         _("Exempt from free bookings"),
         default=False,
@@ -358,14 +350,6 @@ class Compensation(TimeStampedModel):
     )
     conditions = CharField(_("Conditions"), max_length=512, blank=True)
     hourly_rate = IntegerField(_("Hourly Rate"), null=True, blank=True)
-    daily_rate = DecimalField(
-        _("Daily Rate"),
-        null=True,
-        decimal_places=2,
-        max_digits=6,
-        blank=True,
-        help_text=_("Price per calendar day. Only applicable for lendable items."),
-    )
     is_active = BooleanField(_("Active"), default=True)
     organization_groups = ManyToManyField(
         "organizations.OrganizationGroup",
@@ -395,7 +379,7 @@ class Compensation(TimeStampedModel):
         constraints = [
             CheckConstraint(
                 condition=Q(counts_against_free_bookings=False)
-                | (Q(hourly_rate__isnull=True) & Q(daily_rate__isnull=True)),
+                | Q(hourly_rate__isnull=True),
                 name="compensation_free_bookings_flag_only_without_rate",
                 violation_error_message=_(
                     "A compensation with a rate cannot count against free bookings."
@@ -406,15 +390,11 @@ class Compensation(TimeStampedModel):
     def __str__(self):
         if self.hourly_rate is not None:
             return self.name + " (" + str(self.hourly_rate) + " €/h)"
-        if self.daily_rate is not None:
-            return self.name + " (" + str(self.daily_rate) + " €/day)"
         return self.name
 
     def clean(self):
         super().clean()
-        if self.counts_against_free_bookings and (
-            self.hourly_rate is not None or self.daily_rate is not None
-        ):
+        if self.counts_against_free_bookings and self.hourly_rate is not None:
             raise ValidationError(
                 {
                     "counts_against_free_bookings": _(
