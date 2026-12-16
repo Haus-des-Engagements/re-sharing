@@ -68,20 +68,12 @@ class OrganizationPageTest(TestCase):
 
         assert "/apply/" not in response.content.decode()
 
-    def test_booker_sees_agreements_link_and_open_kinds(self):
+    def test_booker_sees_open_kinds(self):
         self.client.force_login(make_booker(self.organization))
 
         response = self.client.get(self.organization.get_absolute_url())
 
-        content = response.content.decode()
-        assert (
-            reverse(
-                "agreements:organization-agreements",
-                kwargs={"organization": self.organization.slug},
-            )
-            in content
-        )
-        assert "/apply/" in content
+        assert "/apply/" in response.content.decode()
 
     def test_pending_member_sees_no_apply(self):
         self.client.force_login(make_pending_booker(self.organization))
@@ -101,42 +93,109 @@ class OrganizationPageTest(TestCase):
         )
 
 
-class OrganizationAgreementsViewTest(TestCase):
+class AgreementsOnOrganizationPageTest(TestCase):
     def setUp(self):
-        self.agreement = AgreementFactory()
+        self.kind = MembershipKindFactory(name="Membership")
+        self.agreement = AgreementFactory(kind=self.kind, amount=Decimal("120.00"))
         self.organization = self.agreement.organization
-        self.url = reverse(
-            "agreements:organization-agreements",
-            kwargs={"organization": self.organization.slug},
+        self.url = self.organization.get_absolute_url()
+
+    def _page(self, user=None):
+        if user is not None:
+            self.client.force_login(user)
+        return self.client.get(self.url).content.decode()
+
+    def test_confirmed_user_sees_the_agreements(self):
+        ended = AgreementFactory(
+            organization=self.organization,
+            kind=MembershipKindFactory(name="Cellar lease"),
+            status=Agreement.Status.ENDED,
         )
 
-    def test_confirmed_user_sees_agreements(self):
-        self.client.force_login(make_booker(self.organization))
+        content = self._page(make_booker(self.organization))
 
-        response = self.client.get(self.url)
+        section = content[content.index('id="agreements"') :]
+        for agreement in [self.agreement, ended]:
+            assert f'href="{agreement.get_absolute_url()}"' in section
+        assert "Membership" in section
+        assert "Cellar lease" in section
+        assert "120.00" in section
+        assert "Submitted" in section
+        assert "Ended" in section
 
-        assert response.status_code == HTTPStatus.OK
-        assert self.agreement in response.context["agreements"]
-        assert self.agreement.kind not in response.context["open_kinds"]
+    def test_agreement_held_is_not_offered_again(self):
+        other = MembershipKindFactory(name="Coworking")
+
+        content = self._page(make_admin(self.organization))
+
+        slug = self.organization.slug
+        assert f"/agreements/organization/{slug}/apply/{other.slug}/" in content
+        assert f"/agreements/organization/{slug}/apply/{self.kind.slug}/" not in content
+
+    def test_organization_without_agreements(self):
+        organization = OrganizationFactory(status=Organization.Status.CONFIRMED)
+        self.client.force_login(make_admin(organization))
+
+        content = self.client.get(organization.get_absolute_url()).content.decode()
+
+        assert "No agreements yet." in content
+        assert "/apply/" in content
 
     def test_admin_of_pending_organization_gets_hint(self):
         self.organization.status = Organization.Status.PENDING
         self.organization.save()
+
+        content = self._page(make_admin(self.organization))
+
+        assert "must be confirmed" in content
+        assert "/apply/" not in content
+
+    def test_manager_sees_the_agreements_and_no_action_to_add_one(self):
+        content = self._page(make_manager())
+
+        assert f'href="{self.agreement.get_absolute_url()}"' in content
+        assert reverse("agreements:manager-new-agreement") not in content
+        assert "must be confirmed" not in content
+
+    def test_no_link_to_a_separate_page(self):
+        content = self._page(make_admin(self.organization))
+
+        assert f'"/agreements/organization/{self.organization.slug}/"' not in content
+        assert "Agreements, mandates and collections" not in content
+
+    def test_others_see_no_agreements_section(self):
+        pages = [
+            self._page(),
+            self._page(UserFactory()),
+            self._page(make_pending_booker(self.organization)),
+            self._page(make_manager(OrganizationGroupFactory())),
+        ]
+
+        for content in pages:
+            assert 'id="agreements"' not in content
+            assert self.agreement.get_absolute_url() not in content
+
+    def test_separate_page_is_gone(self):
         self.client.force_login(make_admin(self.organization))
 
-        response = self.client.get(self.url)
+        response = self.client.get(
+            f"/agreements/organization/{self.organization.slug}/"
+        )
 
-        assert "must be confirmed" in response.content.decode()
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
-    def test_foreign_user_denied(self):
-        self.client.force_login(UserFactory())
+    def test_breadcrumbs_lead_to_the_agreements_section(self):
+        self.client.force_login(make_admin(self.organization))
+        other = MembershipKindFactory()
+        apply_url = reverse(
+            "agreements:apply",
+            kwargs={"organization": self.organization.slug, "kind": other.slug},
+        )
 
-        assert self.client.get(self.url).status_code == HTTPStatus.FORBIDDEN
+        for url in [self.agreement.get_absolute_url(), apply_url]:
+            content = self.client.get(url).content.decode()
 
-    def test_manager_allowed(self):
-        self.client.force_login(make_manager())
-
-        assert self.client.get(self.url).status_code == HTTPStatus.OK
+            assert f'href="{self.url}#agreements"' in content
 
 
 class ApplyViewTest(TestCase):

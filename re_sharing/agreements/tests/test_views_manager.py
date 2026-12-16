@@ -44,7 +44,7 @@ class ManagerCreateAgreementViewsTest(TestCase):
         )
 
         content = response.content.decode()
-        assert f"{self.create_url}?organization={self.organization.slug}" in content
+        assert f'href="{self.create_url}"' in content
         assert inactive.name not in content
         assert other.name not in content
 
@@ -53,14 +53,14 @@ class ManagerCreateAgreementViewsTest(TestCase):
 
         assert self.client.get(self.create_url).status_code == HTTPStatus.NOT_FOUND
 
-    def test_organization_preselected(self):
+    def test_organization_is_not_preselected(self):
         self.client.force_login(self.manager)
 
         response = self.client.get(
             self.create_url, {"organization": self.organization.slug}
         )
 
-        assert response.context["form"].initial["organization"] == self.organization
+        assert "organization" not in response.context["form"].initial
 
     def test_create_active(self):
         self.client.force_login(self.manager)
@@ -180,9 +180,12 @@ class ManagerDeleteAgreementViewsTest(TestCase):
     def test_post_deletes(self):
         self.client.force_login(self.manager)
 
+        organization = self.agreement.organization
+
         response = self.client.post(self.url)
 
         assert response.status_code == HTTPStatus.FOUND
+        assert response.url == f"{organization.get_absolute_url()}#agreements"
         assert not Agreement.objects.exists()
 
     def test_active_refused(self):
@@ -229,14 +232,11 @@ class AgreementPageManagerActionsTest(TestCase):
 
         assert delete not in content
 
-    def test_organization_page_links_manager_create(self):
+    def test_organization_page_offers_no_manager_create(self):
         organization = OrganizationFactory(status=Organization.Status.CONFIRMED)
         self.client.force_login(make_manager())
 
         content = self.client.get(organization.get_absolute_url()).content.decode()
 
-        expected = (
-            f"{reverse('agreements:manager-new-agreement')}"
-            f"?organization={organization.slug}"
-        )
-        assert expected in content
+        assert reverse("agreements:manager-new-agreement") not in content
+        assert "Add agreement as manager" not in content

@@ -13,7 +13,7 @@
           <a href="{{ agreement.organization.get_absolute_url }}">{{ agreement.organization.name }}</a>
         </li>
         <li class="breadcrumb-item">
-          <a href="{% url 'agreements:organization-agreements' organization=agreement.organization.slug %}">{% trans "Agreements" %}</a>
+          <a href="{{ agreement.organization.get_absolute_url }}#agreements">{% trans "Agreements" %}</a>
         </li>
         <li class="breadcrumb-item active" aria-current="page">{{ agreement.kind.name }}</li>
       </ol>

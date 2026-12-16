@@ -1124,6 +1124,40 @@ class SignMandateViewTest(TestCase):
         assert not mandate.signed_document
         assert "Upload the signed PDF." in response.content.decode()
 
+    def test_manager_out_of_scope_is_denied_the_manager_routes(self):
+        mandate = self._unsigned_mandate()
+        self.client.force_login(make_manager(OrganizationGroupFactory()))
+
+        document = self.client.get(self._url("manager-mandate-document", mandate))
+        upload = self.client.post(
+            self._url("manager-upload-mandate", mandate),
+            {**self.scan, "signed_document": pdf_file()},
+        )
+
+        assert document.status_code == HTTPStatus.FORBIDDEN
+        assert upload.status_code == HTTPStatus.FORBIDDEN
+        mandate.refresh_from_db()
+        assert not mandate.signed_document
+
+    def test_manager_upload_to_a_revoked_mandate_is_refused(self):
+        mandate = SepaMandateFactory(
+            agreement=self.agreement,
+            signed_document=None,
+            signed_on=None,
+            revoked_on=date(2027, 1, 1),
+        )
+        self.client.force_login(make_manager())
+
+        response = self.client.post(
+            self._url("manager-upload-mandate", mandate),
+            {**self.scan, "signed_document": pdf_file()},
+            follow=True,
+        )
+
+        assert "revoked mandate" in response.content.decode()
+        mandate.refresh_from_db()
+        assert not mandate.signed_document
+
     def test_manager_is_denied_signing_for_the_organization(self):
         mandate = self._unsigned_mandate()
         self.client.force_login(make_manager())

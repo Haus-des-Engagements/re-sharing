@@ -93,12 +93,7 @@ class RequireStaffMFATest(TestCase):
         organization = AgreementFactory().organization
         self.client.force_login(make_admin(organization))
 
-        response = self.client.get(
-            reverse(
-                "agreements:organization-agreements",
-                kwargs={"organization": organization.slug},
-            )
-        )
+        response = self.client.get(organization.get_absolute_url())
 
         assert response.status_code == HTTPStatus.OK
 

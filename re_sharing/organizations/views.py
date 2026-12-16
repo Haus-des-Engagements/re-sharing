@@ -78,18 +78,19 @@ def show_organization_view(request, organization):
 
     from re_sharing.agreements.selectors import is_confirmed_member
     from re_sharing.agreements.selectors import open_kinds_for_organization
+    from re_sharing.agreements.selectors import organization_agreements
     from re_sharing.agreements.selectors import user_can_view_organization_agreements
 
     show_agreements = user_can_view_organization_agreements(request.user, organization)
-    can_apply = (
-        organization.status == Organization.Status.CONFIRMED
-        and is_confirmed_member(request.user, organization)
-    )
+    is_member = is_confirmed_member(request.user, organization)
+    can_apply = organization.status == Organization.Status.CONFIRMED and is_member
     context = {
         "organization": organization,
         "permitted_users": permitted_users,
         "is_admin": is_admin,
         "show_agreements": show_agreements,
+        "agreements": organization_agreements(organization) if show_agreements else [],
+        "is_member": is_member,
         "open_agreement_kinds": (
             open_kinds_for_organization(organization) if can_apply else []
         ),

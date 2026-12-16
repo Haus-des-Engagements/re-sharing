@@ -5,11 +5,6 @@ from . import views
 app_name = "agreements"
 urlpatterns = [
     path(
-        "organization/<slug:organization>/",
-        views.organization_agreements_view,
-        name="organization-agreements",
-    ),
-    path(
         "organization/<slug:organization>/apply/<slug:kind>/",
         views.apply_view,
         name="apply",

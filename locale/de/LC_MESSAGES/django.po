@@ -3514,11 +3514,8 @@ msgstr "Diesen Einzugslauf löschen?"
 msgid "No runs yet."
 msgstr "Noch keine Einzugsläufe."
 
-msgid "Your organization has no agreements yet."
-msgstr "Deine Organisation hat noch keine Vereinbarungen."
-
-msgid "Apply"
-msgstr "Beantragen"
+msgid "No agreements yet."
+msgstr "Noch keine Vereinbarungen."
 
 msgid "Download"
 msgstr "Herunterladen"
@@ -3598,17 +3595,11 @@ msgstr "Vorabankündigung der Lastschrift"
 msgid "Invoice for a returned direct debit"
 msgstr "Rechnung für eine Rücklastschrift"
 
-msgid "Agreements, mandates and collections"
-msgstr "Vereinbarungen, Mandate und Einzüge"
-
 msgid "Active agreements only. Leave empty for today."
 msgstr "Nur für aktive Vereinbarungen. Leer lassen für heute."
 
 msgid "Active, already agreed"
 msgstr "Aktiv, bereits vereinbart"
-
-msgid "Add agreement as manager"
-msgstr "Vereinbarung als Manager*in anlegen"
 
 msgid "Application field"
 msgstr "Antragsfeld"

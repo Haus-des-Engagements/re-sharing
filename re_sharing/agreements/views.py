@@ -41,6 +41,11 @@ from .models import UnmatchedReturn
 from .services import AgreementError
 
 
+def _organization_agreements_url(organization) -> str:
+    """The agreements section of the organization page."""
+    return f"{organization.get_absolute_url()}#agreements"
+
+
 def _refused(request, error: AgreementError):
     messages.error(request, error.message)
 
@@ -48,25 +53,6 @@ def _refused(request, error: AgreementError):
 # =============================================================================
 # Organization users
 # =============================================================================
-
-
-@login_required
-def organization_agreements_view(request, organization):
-    organization = get_object_or_404(Organization, slug=organization)
-    if not selectors.user_can_view_organization_agreements(request.user, organization):
-        raise PermissionDenied
-
-    is_member = selectors.is_confirmed_member(request.user, organization)
-    can_apply = is_member and organization.status == Organization.Status.CONFIRMED
-    context = {
-        "organization": organization,
-        "agreements": selectors.organization_agreements(organization),
-        "open_kinds": (
-            selectors.open_kinds_for_organization(organization) if can_apply else []
-        ),
-        "is_member": is_member,
-    }
-    return render(request, "agreements/organization_agreements.html", context)
 
 
 @login_required
@@ -337,10 +323,7 @@ def manager_list_agreements_view(request):
 @manager_required
 def manager_new_agreement_view(request):
     """Step one: the kind decides which fields the agreement has."""
-    context = {
-        "kinds": selectors.manager_creatable_kinds(request.user),
-        "organization": request.GET.get("organization", ""),
-    }
+    context = {"kinds": selectors.manager_creatable_kinds(request.user)}
     return render(request, "agreements/manager_new_agreement.html", context)
 
 
@@ -348,12 +331,6 @@ def manager_new_agreement_view(request):
 def manager_create_agreement_view(request, kind):
     kind = get_object_or_404(selectors.manager_creatable_kinds(request.user), slug=kind)
     initial = {"decided_at": timezone.localdate()}
-    organization_slug = request.GET.get("organization")
-    if organization_slug:
-        initial["organization"] = Organization.objects.filter(
-            slug=organization_slug
-        ).first()
-
     form = ManagerAgreementForm(kind=kind, initial=initial)
     if request.method == "POST":
         form = ManagerAgreementForm(data=request.POST, files=request.FILES, kind=kind)
@@ -421,9 +398,7 @@ def manager_delete_agreement_view(request, agreement):
         organization = agreement.organization
         services.delete_agreement(request.user, agreement)
         messages.success(request, _("The agreement was deleted."))
-        return redirect(
-            "agreements:organization-agreements", organization=organization.slug
-        )
+        return redirect(_organization_agreements_url(organization))
 
     context = {
         "agreement": agreement,

@@ -169,14 +169,35 @@
   {% if show_agreements %}
     <div class="row mt-5 mb-2" id="agreements">
       <h2>{% trans "Agreements" %}</h2>
-      <p>
-        <a href="{% url 'agreements:organization-agreements' organization=organization.slug %}">{% trans "Agreements, mandates and collections" %}</a>
-      </p>
-      {% if request.user.is_manager and organization.status == 2 %}
-        <p>
-          <a class="btn btn-outline-secondary"
-             href="{% url 'agreements:manager-new-agreement' %}?organization={{ organization.slug }}">{% trans "Add agreement as manager" %}</a>
-        </p>
+      {% if agreements %}
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th scope="col">{% trans "Kind" %}</th>
+                <th scope="col">{% trans "Status" %}</th>
+                <th scope="col">{% trans "Amount" %}</th>
+                <th scope="col">{% trans "Start date" %}</th>
+                <th scope="col">{% trans "End date" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for agreement in agreements %}
+                <tr>
+                  <td>
+                    <a href="{{ agreement.get_absolute_url }}">{{ agreement.kind.name }}</a>
+                  </td>
+                  <td>{% include "agreements/_status_badge.html" with status=agreement.status label=agreement.get_status_display %}</td>
+                  <td>{{ agreement.amount }} € ({{ agreement.kind.get_billing_interval_display }})</td>
+                  <td>{{ agreement.start_date }}</td>
+                  <td>{{ agreement.end_date|default_if_none:"–" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p>{% trans "No agreements yet." %}</p>
       {% endif %}
       {% if open_agreement_kinds %}
         <div>
@@ -187,6 +208,8 @@
             </a>
           {% endfor %}
         </div>
+      {% elif is_member and organization.status != 2 %}
+        <p>{% trans "Your organization must be confirmed before it can apply for an agreement." %}</p>
       {% endif %}
     </div>
   {% endif %}
