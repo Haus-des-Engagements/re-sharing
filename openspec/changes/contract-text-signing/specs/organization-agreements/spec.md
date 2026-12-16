@@ -22,7 +22,7 @@ The system SHALL provide an agreement kind model edited by staff in the admin. A
 
 ### Requirement: Organization members can apply
 
-The system SHALL allow a user with a confirmed booking permission of any role on an organization with status `Confirmed` to submit an application for a kind that is active and accepting applications. An application SHALL record start date, an amount not below the kind's minimum amount where one is set, the answers to the kind's active application fields and SHALL have status `Submitted`. An application SHALL require the applicant's online signature, a typed name and a drawn signature, for every kind; without it the system SHALL reject the application and create nothing. The system SHALL reject applications from users without a confirmed booking permission, for organizations that are not confirmed, and for kinds for which the organization already has a submitted or active agreement. The organization page SHALL show the open kinds as available actions.
+The system SHALL allow a user with a confirmed booking permission of any role on an organization with status `Confirmed` to submit an application for a kind that is active and accepting applications. An application SHALL record start date, an amount not below the kind's minimum amount where one is set, the answers to the kind's active application fields and SHALL have status `Submitted`. An application SHALL require the applicant's online signature, the place of signing, a typed name and a drawn signature, for every kind; without it the system SHALL reject the application and create nothing. The system SHALL reject applications from users without a confirmed booking permission, for organizations that are not confirmed, and for kinds for which the organization already has a submitted or active agreement. The organization page SHALL show the open kinds as available actions.
 
 #### Scenario: Confirmed organization applies
 
@@ -34,6 +34,11 @@ The system SHALL allow a user with a confirmed booking permission of any role on
 
 - **WHEN** an admin submits an otherwise valid application without a drawn signature
 - **THEN** the form is rejected with a message at the signature and no agreement exists
+
+#### Scenario: Application without place of signing
+
+- **WHEN** an admin submits an application with a signature but without the place of signing
+- **THEN** the form is rejected and no agreement exists
 
 #### Scenario: Signature without name
 
@@ -67,7 +72,7 @@ The system SHALL allow a user with a confirmed booking permission of any role on
 
 ### Requirement: Signed document
 
-An agreement SHALL carry a signed document (PDF, private storage) with its signing date. For an application it SHALL be the generated contract described in `agreement-documents` followed by the applicant's signature page, with the day of the application as signing date. The application page SHALL show the kind's intro text and contract text and SHALL NOT offer the upload of a signed PDF, a signing date or a download of the contract. While an agreement is submitted, a confirmed member of its organization SHALL be able to sign the contract on the agreement page, which adds a missing signed document or replaces the stored one; members SHALL NOT upload a signed document. A manager within scope SHALL be able to upload a signed PDF with its signing date while the agreement is submitted or active, and when creating an agreement as described in `manager-agreement-management`. An agreement SHALL record the applicant as its contact person. Signing and uploading SHALL be separate forms with separate addresses: the signature in the contract section of the agreement page, the upload among the manager's actions. A stored signed document SHALL count as complete. Approval SHALL require a complete signed document.
+An agreement SHALL carry a signed document (PDF, private storage) with its signing date. For an application it SHALL be the generated contract described in `agreement-documents` followed by the applicant's signature page, with the day of the application as signing date and the place the applicant gave as place of signing. The place of an online signature SHALL be stored with the agreement and shown on the agreement page next to the signing date; an uploaded scan SHALL clear it. The application page SHALL show the kind's intro text and contract text and SHALL NOT offer the upload of a signed PDF, a signing date or a download of the contract. While an agreement is submitted, a confirmed member of its organization SHALL be able to sign the contract on the agreement page, which adds a missing signed document or replaces the stored one; members SHALL NOT upload a signed document. A manager within scope SHALL be able to upload a signed PDF with its signing date while the agreement is submitted or active, and when creating an agreement as described in `manager-agreement-management`. An agreement SHALL record the applicant as its contact person. Signing and uploading SHALL be separate forms with separate addresses: the signature in the contract section of the agreement page, the upload among the manager's actions. A stored signed document SHALL count as complete. Approval SHALL require a complete signed document.
 
 #### Scenario: Application page
 

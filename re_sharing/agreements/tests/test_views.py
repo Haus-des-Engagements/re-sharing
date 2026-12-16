@@ -27,11 +27,11 @@ from re_sharing.agreements.tests.helpers import make_admin
 from re_sharing.agreements.tests.helpers import make_booker
 from re_sharing.agreements.tests.helpers import make_manager
 from re_sharing.agreements.tests.helpers import make_pending_booker
+from re_sharing.agreements.tests.helpers import signing_data
 from re_sharing.organizations.models import Organization
 from re_sharing.organizations.tests.factories import OrganizationFactory
 from re_sharing.organizations.tests.factories import OrganizationGroupFactory
 from re_sharing.users.tests.factories import UserFactory
-from re_sharing.utils.tests.helpers import signature_data
 
 SEPA_SETTINGS = {
     "SEPA_CREDITOR_ID": "DE98ZZZ09999999999",
@@ -214,7 +214,7 @@ class ApplyViewTest(TestCase):
             "start_date": "2027-10-10",
             "amount": "60",
             "contact_person_function": "Chair",
-            **signature_data(),
+            **signing_data(),
         }
 
     def test_page_shows_intro_then_contract_then_form(self):
@@ -245,6 +245,30 @@ class ApplyViewTest(TestCase):
         assert "prefilled" not in page
         assert "multipart/form-data" not in page
 
+    def test_place_of_signing_is_suggested_from_the_organizations_city(self):
+        self.organization.city = "Example City"
+        self.organization.save()
+        self.client.force_login(self.admin)
+
+        page = self.client.get(self.url).content.decode()
+
+        assert 'value="Example City"' in page
+        positions = [
+            page.index('name="contact_person_function"'),
+            page.index('name="signing_place"'),
+            page.index('name="signature_name"'),
+        ]
+        assert positions == sorted(positions)
+
+    def test_without_place_nothing_is_created(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, {**self.data, "signing_place": ""})
+
+        assert response.status_code == HTTPStatus.OK
+        assert "signing_place" in response.context["form"].errors
+        assert not Agreement.objects.exists()
+
     def test_kind_without_contract_text_still_asks_for_the_signature(self):
         self.kind.contract_text = ""
         self.kind.save()
@@ -264,6 +288,7 @@ class ApplyViewTest(TestCase):
         self.assertRedirects(response, agreement.get_absolute_url())
         assert agreement.has_complete_signed_document
         assert agreement.signed_on == timezone.localdate()
+        assert agreement.signing_place == "Example City"
         page = response.content.decode()
         assert "Your application was submitted." in page
         assert "prefilled" not in page
@@ -409,7 +434,7 @@ class AgreementPageTest(TestCase):
                 "agreements:sign-contract",
                 kwargs={"agreement": self.agreement.uuid},
             ),
-            signature_data(),
+            signing_data(),
         )
 
         self.assertRedirects(response, self.url)
@@ -459,7 +484,7 @@ class AgreementPageTest(TestCase):
                 "agreements:sign-contract",
                 kwargs={"agreement": self.agreement.uuid},
             ),
-            signature_data(),
+            signing_data(),
         )
 
         self.assertRedirects(response, self.url)
@@ -489,7 +514,7 @@ class AgreementPageTest(TestCase):
                 "agreements:sign-contract",
                 kwargs={"agreement": self.agreement.uuid},
             ),
-            signature_data(),
+            signing_data(),
             follow=True,
         )
 
@@ -527,7 +552,12 @@ class MandateViewsTest(TestCase):
 
         response = self.client.post(
             self.create_url,
-            {"account_holder": "Example e.V.", "iban": VALID_IBAN, **signature_data()},
+            {
+                "account_holder": "Example e.V.",
+                "iban": VALID_IBAN,
+                "signing_place": "Example City",
+                **signing_data(),
+            },
         )
 
         mandate = SepaMandate.objects.get(agreement=self.agreement)
@@ -583,7 +613,12 @@ class MandateViewsTest(TestCase):
 
         response = self.client.post(
             self.create_url,
-            {"account_holder": "Example e.V.", "iban": VALID_IBAN, **signature_data()},
+            {
+                "account_holder": "Example e.V.",
+                "iban": VALID_IBAN,
+                "signing_place": "Example City",
+                **signing_data(),
+            },
         )
 
         assert response.context["form"].non_field_errors()
@@ -613,7 +648,7 @@ class MandateViewsTest(TestCase):
 
         response = self.client.post(
             reverse("agreements:sign-mandate", kwargs={"mandate": mandate.uuid}),
-            signature_data(),
+            {"signing_place": "Example City", **signing_data()},
             follow=True,
         )
 

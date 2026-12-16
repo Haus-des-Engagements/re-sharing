@@ -69,7 +69,12 @@
         <td class="first-column">{% trans "Signed contract" %}</td>
         <td>
           {% if agreement.signed_document %}
-            <a href="{{ agreement.signed_document.url }}">{% trans "Download" %}</a> ({{ agreement.signed_on }})
+            <a href="{{ agreement.signed_document.url }}">{% trans "Download" %}</a>
+            {% if agreement.signing_place %}
+              ({{ agreement.signed_on }}, {{ agreement.signing_place }})
+            {% else %}
+              ({{ agreement.signed_on }})
+            {% endif %}
           {% else %}
             {% trans "Not signed yet." %}
           {% endif %}

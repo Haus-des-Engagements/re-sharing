@@ -258,6 +258,14 @@ class TestAppendSignaturePage:
             assert expected in text
         assert "Source page" not in text
 
+    def test_page_shows_the_place_of_signing_when_given(self):
+        with_place = PdfReader(BytesIO(self._sign(pdf_bytes(), place="Example City")))
+        without = PdfReader(BytesIO(self._sign(pdf_bytes())))
+
+        assert "Ort" in with_place.pages[-1].extract_text()
+        assert "Example City" in with_place.pages[-1].extract_text()
+        assert "Ort" not in without.pages[-1].extract_text()
+
     def test_page_records_the_consent_the_signer_gave(self):
         result = PdfReader(BytesIO(self._sign(pdf_bytes())))
 

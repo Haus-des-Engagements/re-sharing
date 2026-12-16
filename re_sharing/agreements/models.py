@@ -45,6 +45,7 @@ from re_sharing.organizations.models import validate_is_pdf
 from re_sharing.utils.models import TimeStampedModel
 
 MONEY = {"max_digits": 10, "decimal_places": 2}
+SIGNING_PLACE_MAX_LENGTH = 60
 RETURN_INVOICE_DUE_DAYS = 14
 
 
@@ -236,8 +237,11 @@ RESERVED_FIELD_KEYS = frozenset(
         "end_date",
         "notes",
         "organization",
+        "signature_image",
+        "signature_name",
         "signed_document",
         "signed_on",
+        "signing_place",
         "start_date",
         "status",
     }
@@ -371,6 +375,12 @@ class Agreement(TimeStampedModel):
         blank=True,
     )
     signed_on = DateField(_("Signed on"), null=True, blank=True)
+    signing_place = CharField(
+        _("Place of signing"),
+        max_length=SIGNING_PLACE_MAX_LENGTH,
+        blank=True,
+        help_text=_("Given when signing online. Empty for an uploaded scan."),
+    )
     decided_at = DateField(_("Decided on"), null=True, blank=True)
     decided_by = ForeignKey(
         "users.User",
@@ -474,6 +484,12 @@ class SepaMandate(TimeStampedModel):
     bic = CharField(_("BIC"), max_length=11, blank=True)
     bank_name = CharField(_("Bank"), max_length=100, blank=True)
     signed_on = DateField(_("Signed on"), null=True, blank=True)
+    signing_place = CharField(
+        _("Place of signing"),
+        max_length=SIGNING_PLACE_MAX_LENGTH,
+        blank=True,
+        help_text=_("Given when signing online. Empty for an uploaded scan."),
+    )
     signed_document = ReadableNameFileField(
         _("Signed mandate"),
         upload_to=mandate_document_upload_to,

@@ -156,6 +156,29 @@ class RenderMandateTest(TestCase):
         assert mandate.agreement.kind.name in text
         assert mandate.agreement.organization.name in text
 
+    def test_paper_mandate_has_lines_for_place_date_and_signature(self):
+        content = documents.render_mandate(SepaMandateFactory())
+
+        text = PdfReader(BytesIO(content)).pages[0].extract_text()
+        assert "Ort, Datum" in text
+        assert "Unterschrift" in text
+        assert "kontoinhabende bzw. vertretungsberechtigte Person" in text
+        assert "Elektronisch unterzeichnet" not in text
+
+    def test_mandate_signed_online_names_place_date_and_signer(self):
+        signing = documents.MandateSigning(
+            place="Example City", signed_on=date(2026, 12, 16), name="Ada Example"
+        )
+
+        content = documents.render_mandate(SepaMandateFactory(), signing=signing)
+
+        text = PdfReader(BytesIO(content)).pages[0].extract_text()
+        assert "Ort, Datum" in text
+        assert "Example City, 16.12.2026" in text
+        assert "Elektronisch unterzeichnet von Ada Example" in text
+        assert "siehe Unterschriftsseite" in text
+        assert "kontoinhabende bzw. vertretungsberechtigte Person" not in text
+
 
 class ContractDownloadViewTest(TestCase):
     def setUp(self):

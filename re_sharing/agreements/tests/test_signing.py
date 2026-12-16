@@ -10,6 +10,7 @@ from django.core.exceptions import PermissionDenied
 from django.test import TestCase
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import formats
 from django.utils import timezone
 from pypdf import PdfReader
 
@@ -38,16 +39,17 @@ from re_sharing.agreements.tests.factories import AgreementFactory
 from re_sharing.agreements.tests.factories import MembershipKindFactory
 from re_sharing.agreements.tests.factories import SepaMandateFactory
 from re_sharing.agreements.tests.factories import pdf_file
+from re_sharing.agreements.tests.helpers import PLACE
 from re_sharing.agreements.tests.helpers import make_admin
 from re_sharing.agreements.tests.helpers import make_booker
 from re_sharing.agreements.tests.helpers import make_manager
+from re_sharing.agreements.tests.helpers import signing_data
 from re_sharing.organizations.models import Organization
 from re_sharing.organizations.tests.factories import OrganizationFactory
 from re_sharing.organizations.tests.factories import OrganizationGroupFactory
 from re_sharing.providers.tests.factories import ManagerFactory
 from re_sharing.utils.signing import Signature
 from re_sharing.utils.tests.helpers import readable_pdf_file
-from re_sharing.utils.tests.helpers import signature_data
 
 CREDITOR = {
     "SEPA_CREDITOR_NAME": "Example Creditor e.V.",
@@ -84,14 +86,14 @@ def _valid(form):
 
 
 def _signed_application(kind, organization):
-    data = {**APPLICATION, **signature_data()}
+    data = {**APPLICATION, **signing_data()}
     return _valid(ApplicationForm(data=data, kind=kind, signing_for=organization.name))
 
 
 def _signature(name="Ada Example") -> Signature:
     """What a member's signing form hands to the services."""
     return _valid(
-        SignDocumentForm(data=signature_data(name), signing_for="Example")
+        SignDocumentForm(data=signing_data(name), signing_for="Example")
     ).signature
 
 
@@ -105,11 +107,16 @@ def _upload_form(file=None):
     )
 
 
+def _signed_mandate_data(**data) -> dict:
+    """What a member posts to add a mandate: bank data, place and signature."""
+    return {**BANK_DATA, **signing_data(), **data}
+
+
 def _mandate_form(organization, **data):
     """The mandate form of a member: bank data and the signature."""
     return _valid(
         MandateForm(
-            data={**BANK_DATA, **signature_data(), **data},
+            data={**_signed_mandate_data(), **data},
             signing_for=organization.name,
         )
     )
@@ -140,6 +147,7 @@ class SigningFormsTest(TestCase):
         form = ApplicationForm(kind=self.kind, signing_for="Example Organization")
 
         assert list(form.fields)[-2:] == ["signature_name", "signature_image"]
+        assert list(form.fields)[-3] == "signing_place"
         description = form.fields["signature_image"].widget.description
         assert "Example Organization" in description
 
@@ -166,7 +174,6 @@ class SigningFormsTest(TestCase):
         for form in forms:
             assert "signed_document" not in form.fields
             assert "signed_on" not in form.fields
-            assert list(form.fields)[-2:] == ["signature_name", "signature_image"]
 
     def test_sign_form_requires_name_and_drawing(self):
         form = SignDocumentForm(data={}, signing_for="Example")
@@ -177,7 +184,7 @@ class SigningFormsTest(TestCase):
 
     def test_sign_form_ignores_a_posted_file(self):
         form = SignDocumentForm(
-            data={"signed_on": "2027-02-01", **signature_data()},
+            data={"signed_on": "2027-02-01", **signing_data()},
             files={"signed_document": pdf_file()},
             signing_for="Example",
         )
@@ -192,8 +199,37 @@ class SigningFormsTest(TestCase):
         assert not form.is_valid()
         assert form.errors["signature_image"] == ["Draw your signature."]
 
+    def test_member_forms_ask_for_the_place_of_signing(self):
+        forms = [
+            ApplicationForm(kind=self.kind, signing_for="Example"),
+            MandateForm(signing_for="Example"),
+            SignDocumentForm(signing_for="Example"),
+        ]
+        without_place = SignDocumentForm(
+            data=signing_data(place=""), signing_for="Example"
+        )
+
+        for form in forms:
+            assert list(form.fields)[-3:] == [
+                "signing_place",
+                "signature_name",
+                "signature_image",
+            ]
+        assert set(without_place.errors) == {"signing_place"}
+
+    def test_manager_forms_do_not_ask_for_the_place(self):
+        forms = [
+            ManagerAgreementForm(kind=self.kind),
+            ManagerMandateForm(),
+            UploadSignedDocumentForm(),
+            DecisionForm(signing_for="Example"),
+        ]
+
+        for form in forms:
+            assert "signing_place" not in form.fields
+
     def test_manager_mandate_form_takes_the_scan_or_none(self):
-        without = ManagerMandateForm(data={**BANK_DATA, **signature_data()})
+        without = ManagerMandateForm(data={**BANK_DATA, **signing_data()})
         with_scan = _manager_mandate_form(pdf_file())
         without_date = ManagerMandateForm(
             data=BANK_DATA, files={"signed_document": pdf_file()}
@@ -240,6 +276,7 @@ class SignContractTest(TestCase):
         agreement.refresh_from_db()
         assert agreement.has_complete_signed_document
         assert agreement.signed_on == timezone.localdate()
+        assert agreement.signing_place == PLACE
         contract = _stored(agreement.signed_document)
         expected_pages = 2
         assert len(contract.pages) == expected_pages
@@ -258,6 +295,7 @@ class SignContractTest(TestCase):
             "Ada Example",
             "Board",
             self.member.email,
+            PLACE,
         ):
             assert expected in page
 
@@ -272,18 +310,21 @@ class SignContractTest(TestCase):
     def test_signed_later(self):
         agreement = self._agreement()
 
-        sign_contract(self.member, agreement, _signature())
+        sign_contract(self.member, agreement, _signature(), PLACE)
 
         agreement.refresh_from_db()
         assert agreement.signed_on == timezone.localdate()
-        assert "Ada Example" in _last_page(agreement.signed_document)
+        assert agreement.signing_place == PLACE
+        page = _last_page(agreement.signed_document)
+        assert "Ada Example" in page
+        assert PLACE in page
 
     def test_signing_again_replaces_the_stored_contract(self):
         agreement = self._agreement()
-        sign_contract(self.member, agreement, _signature())
+        sign_contract(self.member, agreement, _signature(), PLACE)
         before = agreement.signed_document.name
 
-        sign_contract(self.member, agreement, _signature("Grace Example"))
+        sign_contract(self.member, agreement, _signature("Grace Example"), PLACE)
 
         agreement.refresh_from_db()
         assert agreement.signed_document.name != before
@@ -294,7 +335,7 @@ class SignContractTest(TestCase):
 
     def test_manager_upload_replaces_a_contract_signed_online(self):
         agreement = self._agreement()
-        sign_contract(self.member, agreement, _signature())
+        sign_contract(self.member, agreement, _signature(), PLACE)
 
         upload_signed_contract(
             make_manager(), agreement, _upload_form(readable_pdf_file(pages=3))
@@ -302,6 +343,7 @@ class SignContractTest(TestCase):
 
         agreement.refresh_from_db()
         assert agreement.signed_on == date(2027, 2, 1)
+        assert agreement.signing_place == ""
         expected_pages = 3
         assert len(_stored(agreement.signed_document).pages) == expected_pages
 
@@ -310,7 +352,7 @@ class SignContractTest(TestCase):
         signed = self._agreement()
         uploaded = AgreementFactory(organization=self.organization)
 
-        sign_contract(self.member, signed, _signature())
+        sign_contract(self.member, signed, _signature(), PLACE)
         upload_signed_contract(self.member, uploaded, _upload_form())
 
         assert "Ada Example" in _last_page(signed.signed_document)
@@ -320,7 +362,7 @@ class SignContractTest(TestCase):
         agreement = self._agreement()
 
         with pytest.raises(PermissionDenied):
-            sign_contract(make_manager(), agreement, _signature())
+            sign_contract(make_manager(), agreement, _signature(), PLACE)
 
         assert not agreement.signed_document
 
@@ -336,7 +378,7 @@ class SignContractTest(TestCase):
         agreement = self._agreement(status=Agreement.Status.ACTIVE)
 
         with pytest.raises(AgreementError, match="changed by a manager"):
-            sign_contract(self.member, agreement, _signature())
+            sign_contract(self.member, agreement, _signature(), PLACE)
 
         assert not agreement.signed_document
 
@@ -344,13 +386,13 @@ class SignContractTest(TestCase):
         agreement = self._agreement(status=Agreement.Status.ENDED)
 
         with pytest.raises(AgreementError, match="closed agreement"):
-            sign_contract(self.member, agreement, _signature())
+            sign_contract(self.member, agreement, _signature(), PLACE)
 
     def test_kind_without_contract_text_is_signed_on_its_data(self):
         kind = MembershipKindFactory(contract_text="")
         agreement = AgreementFactory(kind=kind, organization=self.organization)
 
-        sign_contract(self.member, agreement, _signature())
+        sign_contract(self.member, agreement, _signature(), PLACE)
 
         agreement.refresh_from_db()
         contract = _stored(agreement.signed_document)
@@ -399,9 +441,7 @@ class SignContractViewTest(TestCase):
             kwargs={"organization": self.organization.slug, "kind": self.kind.slug},
         )
 
-        response = self.client.post(
-            url, {**APPLICATION, **signature_data()}, follow=True
-        )
+        response = self.client.post(url, {**APPLICATION, **signing_data()}, follow=True)
 
         agreement = Agreement.objects.get()
         assert agreement.signed_on == timezone.localdate()
@@ -419,6 +459,29 @@ class SignContractViewTest(TestCase):
         assert 'name="signed_document"' not in content
         assert 'name="signed_on"' not in content
         assert self._upload_url(agreement) not in content
+
+    def test_place_of_signing_is_suggested_and_required_for_the_contract(self):
+        self.organization.city = "Example City"
+        self.organization.save()
+        agreement = self._agreement()
+
+        content = self._page(agreement)
+        self.client.post(self._sign_url(agreement), signing_data(place=""))
+
+        assert 'name="signing_place"' in content
+        assert 'value="Example City"' in content
+        agreement.refresh_from_db()
+        assert not agreement.signed_document
+
+    def test_agreement_page_shows_where_the_contract_was_signed(self):
+        agreement = self._agreement()
+
+        self.client.post(self._sign_url(agreement), signing_data(place="Bonn"))
+
+        agreement.refresh_from_db()
+        assert agreement.signing_place == "Bonn"
+        today = formats.date_format(timezone.localdate())
+        assert f"({today}, Bonn)" in self._page(agreement)
 
     def test_contract_text_stands_above_the_pad(self):
         content = self._page(self._agreement())
@@ -522,7 +585,7 @@ class SignContractViewTest(TestCase):
         agreement = self._agreement()
 
         response = self.client.post(
-            self._sign_url(agreement), signature_data(), follow=True
+            self._sign_url(agreement), signing_data(), follow=True
         )
 
         agreement.refresh_from_db()
@@ -534,7 +597,7 @@ class SignContractViewTest(TestCase):
         agreement = self._agreement(with_signed_document=True)
         before = agreement.signed_document.name
 
-        self.client.post(self._sign_url(agreement), signature_data("Grace Example"))
+        self.client.post(self._sign_url(agreement), signing_data("Grace Example"))
 
         agreement.refresh_from_db()
         assert agreement.signed_document.name != before
@@ -583,7 +646,7 @@ class SignContractViewTest(TestCase):
         agreement = self._agreement(status=Agreement.Status.ACTIVE)
 
         response = self.client.post(
-            self._sign_url(agreement), signature_data(), follow=True
+            self._sign_url(agreement), signing_data(), follow=True
         )
 
         agreement.refresh_from_db()
@@ -611,7 +674,7 @@ class SignContractViewTest(TestCase):
         self.client.force_login(make_manager())
 
         response = self.client.post(
-            self._upload_url(agreement), signature_data(), follow=True
+            self._upload_url(agreement), signing_data(), follow=True
         )
 
         agreement.refresh_from_db()
@@ -622,7 +685,7 @@ class SignContractViewTest(TestCase):
         agreement = self._agreement()
         self.client.force_login(make_manager())
 
-        response = self.client.post(self._sign_url(agreement), signature_data())
+        response = self.client.post(self._sign_url(agreement), signing_data())
 
         assert response.status_code == HTTPStatus.FORBIDDEN
         agreement.refresh_from_db()
@@ -671,6 +734,7 @@ class SignMandateTest(TestCase):
         mandate.refresh_from_db()
         assert mandate.is_active
         assert mandate.signed_on == timezone.localdate()
+        assert mandate.signing_place == PLACE
         document = _stored(mandate.signed_document)
         expected_pages = 2
         assert len(document.pages) == expected_pages
@@ -678,6 +742,8 @@ class SignMandateTest(TestCase):
         assert mandate.reference in first
         assert "DE98ZZZ09999999999" in first
         assert "DE89 3704 0044 0532 0130 00" in first
+        assert f"Example City, {timezone.localdate():%d.%m.%Y}" in first
+        assert "Elektronisch unterzeichnet von Ada Example" in first
         last = document.pages[1].extract_text()
         for expected in (
             mandate.reference,
@@ -750,12 +816,16 @@ class SignMandateTest(TestCase):
     def test_signed_later(self):
         mandate = self._unsigned_mandate()
 
-        sign_mandate(self.member, mandate, _signature())
+        sign_mandate(self.member, mandate, _signature(), PLACE)
 
         mandate.refresh_from_db()
         assert mandate.is_active
         assert mandate.signed_on == timezone.localdate()
+        assert mandate.signing_place == PLACE
         assert "Ada Example" in _last_page(mandate.signed_document)
+        assert PLACE in _last_page(mandate.signed_document)
+        first = _stored(mandate.signed_document).pages[0].extract_text()
+        assert f"Example City, {timezone.localdate():%d.%m.%Y}" in first
 
     def test_member_cannot_upload_later(self):
         mandate = self._unsigned_mandate()
@@ -775,11 +845,19 @@ class SignMandateTest(TestCase):
         assert mandate.is_active
         assert mandate.signed_on == date(2027, 2, 1)
 
+    def test_upload_clears_the_place_of_an_online_signature(self):
+        mandate = SepaMandateFactory(agreement=self.agreement, signing_place="Bonn")
+
+        upload_signed_mandate(make_manager(), mandate, _upload_form())
+
+        mandate.refresh_from_db()
+        assert mandate.signing_place == ""
+
     def test_manager_cannot_sign_later(self):
         mandate = self._unsigned_mandate()
 
         with pytest.raises(PermissionDenied):
-            sign_mandate(make_manager(), mandate, _signature())
+            sign_mandate(make_manager(), mandate, _signature(), PLACE)
 
         mandate.refresh_from_db()
         assert not mandate.signed_document
@@ -841,11 +919,33 @@ class SignMandateViewTest(TestCase):
         assert self.manager_create_url not in content
 
     def test_save_and_sign(self):
-        self.client.post(self.create_url, {**BANK_DATA, **signature_data()})
+        self.client.post(self.create_url, _signed_mandate_data(signing_place="Bonn"))
 
         mandate = SepaMandate.objects.get()
         assert mandate.is_active
         assert "Ada Example" in _last_page(mandate.signed_document)
+        first = _stored(mandate.signed_document).pages[0].extract_text()
+        assert f"Bonn, {timezone.localdate():%d.%m.%Y}" in first
+
+    def test_place_of_signing_is_prefilled_with_the_organizations_city(self):
+        organization = self.agreement.organization
+        organization.city = "Example City"
+        organization.save()
+
+        content = self.client.get(self.create_url).content.decode()
+
+        assert 'name="signing_place"' in content
+        assert 'value="Example City"' in content
+        assert content.index('name="iban"') < content.index('name="signing_place"')
+        assert content.index('name="signing_place"') < content.index("<canvas")
+
+    def test_member_without_place_creates_nothing(self):
+        response = self.client.post(
+            self.create_url, _signed_mandate_data(signing_place="")
+        )
+
+        assert not SepaMandate.objects.exists()
+        assert "signing_place" in response.context["form"].errors
 
     def test_member_without_signature_creates_nothing(self):
         response = self.client.post(self.create_url, BANK_DATA)
@@ -861,12 +961,7 @@ class SignMandateViewTest(TestCase):
 
         self.client.post(
             self.create_url,
-            {
-                **BANK_DATA,
-                **signature_data(),
-                "signed_on": "2020-01-01",
-                "signed_document": pdf_file(),
-            },
+            _signed_mandate_data(signed_on="2020-01-01", signed_document=pdf_file()),
         )
 
         mandate = SepaMandate.objects.get()
@@ -874,19 +969,14 @@ class SignMandateViewTest(TestCase):
         assert "Ada Example" in _last_page(mandate.signed_document)
 
     def test_preview_posted_by_a_member_is_no_download(self):
-        response = self.client.post(
-            self.create_url, {**BANK_DATA, **signature_data(), "preview": "1"}
-        )
+        response = self.client.post(self.create_url, _signed_mandate_data(preview="1"))
 
         mandate = SepaMandate.objects.get()
         self.assertRedirects(response, mandate.get_absolute_url())
         assert mandate.is_active
 
     def test_invalid_iban_creates_nothing(self):
-        response = self.client.post(
-            self.create_url,
-            {"account_holder": "Example", "iban": "DE00", **signature_data()},
-        )
+        response = self.client.post(self.create_url, _signed_mandate_data(iban="DE00"))
 
         assert not SepaMandate.objects.exists()
         assert "iban" in response.context["form"].errors
@@ -895,7 +985,7 @@ class SignMandateViewTest(TestCase):
         self.client.force_login(make_manager())
 
         assert self.client.get(self.create_url).status_code == HTTPStatus.FORBIDDEN
-        response = self.client.post(self.create_url, {**BANK_DATA, **signature_data()})
+        response = self.client.post(self.create_url, _signed_mandate_data())
         assert response.status_code == HTTPStatus.FORBIDDEN
         assert not SepaMandate.objects.exists()
 
@@ -958,7 +1048,7 @@ class SignMandateViewTest(TestCase):
     def test_manager_saves_bank_data_before_the_scan(self):
         self.client.force_login(make_manager())
 
-        self.client.post(self.manager_create_url, {**BANK_DATA, **signature_data()})
+        self.client.post(self.manager_create_url, {**BANK_DATA, **signing_data()})
 
         mandate = SepaMandate.objects.get()
         assert not mandate.signed_document
@@ -1053,16 +1143,40 @@ class SignMandateViewTest(TestCase):
         mandate = self._unsigned_mandate()
 
         response = self.client.post(
-            self._url("sign-mandate", mandate), signature_data(), follow=True
+            self._url("sign-mandate", mandate), signing_data(), follow=True
         )
 
         mandate.refresh_from_db()
         assert mandate.is_active
         assert "The mandate was signed." in response.content.decode()
+        first = _stored(mandate.signed_document).pages[0].extract_text()
+        assert f"Example City, {timezone.localdate():%d.%m.%Y}" in first
+
+    def test_signing_later_needs_the_place(self):
+        mandate = self._unsigned_mandate()
+
+        self.client.post(self._url("sign-mandate", mandate), signing_data(place=""))
+
+        mandate.refresh_from_db()
+        assert not mandate.signed_document
+
+    def test_mandate_page_shows_where_the_mandate_was_signed(self):
+        mandate = self._unsigned_mandate()
+        assert 'name="signing_place"' in (
+            self.client.get(mandate.get_absolute_url()).content.decode()
+        )
+
+        self.client.post(self._url("sign-mandate", mandate), signing_data(place="Bonn"))
+
+        mandate.refresh_from_db()
+        assert mandate.signing_place == "Bonn"
+        today = formats.date_format(timezone.localdate())
+        content = self.client.get(mandate.get_absolute_url()).content.decode()
+        assert f"({today}, Bonn)" in content
 
     def test_missing_name_signs_nothing(self):
         mandate = self._unsigned_mandate()
-        data = signature_data()
+        data = signing_data()
         del data["signature_name"]
 
         response = self.client.post(
@@ -1162,9 +1276,7 @@ class SignMandateViewTest(TestCase):
         mandate = self._unsigned_mandate()
         self.client.force_login(make_manager())
 
-        response = self.client.post(
-            self._url("sign-mandate", mandate), signature_data()
-        )
+        response = self.client.post(self._url("sign-mandate", mandate), signing_data())
 
         assert response.status_code == HTTPStatus.FORBIDDEN
         mandate.refresh_from_db()
@@ -1179,7 +1291,7 @@ class SignMandateViewTest(TestCase):
 def _countersignature(name="Maxi Director"):
     return _valid(
         DecisionForm(
-            data={"decided_at": "2027-03-10", **signature_data(name)},
+            data={"decided_at": "2027-03-10", **signing_data(name)},
             signing_for="Example Creditor e.V.",
         )
     ).signature
@@ -1238,7 +1350,7 @@ class CountersignOnApprovalTest(TestCase):
 
     def test_contract_signed_online_gets_a_second_signature_page(self):
         organization = self.agreement.organization
-        sign_contract(make_admin(organization), self.agreement, _signature())
+        sign_contract(make_admin(organization), self.agreement, _signature(), PLACE)
 
         self._approve()
 
@@ -1370,7 +1482,7 @@ class CountersignViewTest(TestCase):
     def test_approve_and_countersign(self):
         content = self._post(
             "agreements:manager-approve-agreement",
-            {"decided_at": "2027-03-10", **signature_data("Maxi Director")},
+            {"decided_at": "2027-03-10", **signing_data("Maxi Director")},
         )
 
         assert self.agreement.status == Agreement.Status.ACTIVE
@@ -1386,7 +1498,7 @@ class CountersignViewTest(TestCase):
         assert "Sign the contract to approve this agreement." in content
 
     def test_approve_with_drawing_but_no_name_refused(self):
-        data = signature_data()
+        data = signing_data()
         del data["signature_name"]
 
         content = self._post(
@@ -1397,7 +1509,7 @@ class CountersignViewTest(TestCase):
         assert "Type your name to sign." in content
 
     def test_approve_without_date(self):
-        content = self._post("agreements:manager-approve-agreement", signature_data())
+        content = self._post("agreements:manager-approve-agreement", signing_data())
 
         assert self.agreement.status == Agreement.Status.SUBMITTED
         assert "Enter the date of the board decision." in content
@@ -1407,7 +1519,7 @@ class CountersignViewTest(TestCase):
 
         content = self._post(
             "agreements:manager-approve-agreement",
-            {"decided_at": "2027-03-10", **signature_data()},
+            {"decided_at": "2027-03-10", **signing_data()},
         )
 
         assert self.agreement.status == Agreement.Status.SUBMITTED
@@ -1451,7 +1563,7 @@ class ReplaceSignedDocumentsTest(TestCase):
         before = self._contract_name()
 
         with pytest.raises(AgreementError) as refused:
-            sign_contract(self.member, self.agreement, _signature())
+            sign_contract(self.member, self.agreement, _signature(), PLACE)
 
         assert "can only be changed by a manager" in refused.value.message
         assert self._contract_name() == before
@@ -1469,7 +1581,7 @@ class ReplaceSignedDocumentsTest(TestCase):
         )
 
         with pytest.raises(AgreementError):
-            sign_contract(self.member, agreement, _signature())
+            sign_contract(self.member, agreement, _signature(), PLACE)
         with pytest.raises(PermissionDenied):
             upload_signed_contract(self.member, agreement, _upload_form())
 
@@ -1482,7 +1594,7 @@ class ReplaceSignedDocumentsTest(TestCase):
         )
         before = agreement.signed_document.name
 
-        sign_contract(self.member, agreement, _signature())
+        sign_contract(self.member, agreement, _signature(), PLACE)
 
         agreement.refresh_from_db()
         assert agreement.signed_document.name != before
@@ -1492,7 +1604,7 @@ class ReplaceSignedDocumentsTest(TestCase):
         before = mandate.signed_document.name
 
         with pytest.raises(AgreementError) as refused:
-            sign_mandate(self.member, mandate, _signature())
+            sign_mandate(self.member, mandate, _signature(), PLACE)
 
         assert "only be replaced by a manager" in refused.value.message
         mandate.refresh_from_db()
@@ -1512,7 +1624,7 @@ class ReplaceSignedDocumentsTest(TestCase):
             agreement=self.agreement, signed_document=None, signed_on=None
         )
 
-        sign_mandate(self.member, mandate, _signature())
+        sign_mandate(self.member, mandate, _signature(), PLACE)
 
         mandate.refresh_from_db()
         assert mandate.is_active
@@ -1523,7 +1635,7 @@ class ReplaceSignedDocumentsTest(TestCase):
         )
         before = mandate.signed_document.name
 
-        sign_mandate(self.member, mandate, _signature())
+        sign_mandate(self.member, mandate, _signature(), PLACE)
 
         mandate.refresh_from_db()
         assert mandate.signed_document.name != before
@@ -1551,6 +1663,6 @@ class ReplaceSignedDocumentsTest(TestCase):
             "agreements:sign-contract", kwargs={"agreement": self.agreement.uuid}
         )
 
-        response = self.client.post(url, signature_data(), follow=True)
+        response = self.client.post(url, signing_data(), follow=True)
 
         assert "can only be changed by a manager" in response.content.decode()

@@ -14,9 +14,9 @@ from re_sharing.agreements.tests.factories import AgreementKindFieldFactory
 from re_sharing.agreements.tests.factories import CoworkingKindFactory
 from re_sharing.agreements.tests.factories import MembershipKindFactory
 from re_sharing.agreements.tests.factories import pdf_file
+from re_sharing.agreements.tests.helpers import signing_data
 from re_sharing.organizations.models import Organization
 from re_sharing.organizations.tests.factories import OrganizationFactory
-from re_sharing.utils.tests.helpers import signature_data
 
 BASE = {"start_date": "2027-03-01", "amount": "120", "contact_person_function": "Chair"}
 PARTY = "Example Organization"
@@ -25,7 +25,7 @@ PARTY = "Example Organization"
 def _application(*, kind, data=None, **kwargs):
     """The form of the application page, signed when it is given data."""
     if data is not None:
-        data = {**signature_data(), **data}
+        data = {**signing_data(), **data}
     return ApplicationForm(data=data, kind=kind, signing_for=PARTY, **kwargs)
 
 
@@ -105,7 +105,11 @@ class ApplicationFormTest(TestCase):
     def test_signature_ends_the_form_and_no_upload_is_offered(self):
         form = _application(kind=CoworkingKindFactory())
 
-        assert list(form.fields)[-2:] == ["signature_name", "signature_image"]
+        assert list(form.fields)[-3:] == [
+            "signing_place",
+            "signature_name",
+            "signature_image",
+        ]
         assert "signed_document" not in form.fields
         assert "signed_on" not in form.fields
         assert PARTY in form.fields["signature_image"].widget.description
@@ -130,11 +134,19 @@ class ApplicationFormTest(TestCase):
         assert set(no_drawing.errors) == {"signature_image"}
         assert set(no_name.errors) == {"signature_name"}
 
+    def test_place_of_signing_is_required(self):
+        form = _application(
+            data={**BASE, "signing_place": ""}, kind=MembershipKindFactory()
+        )
+
+        assert set(form.errors) == {"signing_place"}
+
     def test_signed_application_carries_the_signature(self):
         form = _application(data=BASE, kind=MembershipKindFactory())
 
         assert form.is_valid(), form.errors
         assert form.signature.name == "Ada Example"
+        assert form.cleaned_data["signing_place"] == "Example City"
 
     def test_posted_file_is_ignored(self):
         form = _application(
@@ -285,13 +297,14 @@ class ManagerAgreementFormTest(TestCase):
                 "status": Agreement.Status.SUBMITTED,
                 "start_date": "2026-01-01",
                 "amount": "60",
-                **signature_data(),
+                **signing_data(),
             },
             kind=self.kind,
         )
 
         assert "signature_name" not in form.fields
         assert "signature_image" not in form.fields
+        assert "signing_place" not in form.fields
         assert form.is_valid(), form.errors
         assert not hasattr(form, "signature")
 

@@ -9,6 +9,7 @@ Since `contract-text-signing`, an organization applies by signing online and upl
 - **Mandate page.** A mandate without signed document is signed online by a member of the organization. The upload and the download of the unsigned mandate are a manager's.
 - **Managers keep the paper way.** A manager adding a mandate still uploads a signed PDF with its date, or saves the bank data first, downloads the mandate with its reference, and uploads the scan later. This is how past and paper mandates are recorded.
 - The download of the generated, unsigned mandate is limited to managers.
+- **Place of signing.** A SEPA mandate names the place and date of signing. Wherever a member signs online, a mandate or a contract, the form asks for the place, suggested from the organization's city. It is stored with the mandate or the agreement, shown on their pages and on the signature page. The signed mandate also shows place and date and names the signer where the paper version has its empty lines for place, date and signature.
 - **Member and manager actions are separate.** Signing and the paper way no longer share a form that follows the user's role. Members sign on their own forms and addresses; managers enter a paper mandate, download the unsigned mandate and upload scans, of mandates and of contracts, under the manager's actions with addresses of their own. This also splits the contract form on the agreement page that `contract-text-signing` introduced.
 
 ### Non-goals

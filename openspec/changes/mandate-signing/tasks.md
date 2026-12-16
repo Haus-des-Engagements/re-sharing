@@ -17,9 +17,14 @@
 - [x] 3.2 Rewrite the view tests: member routes `sign-contract`, `sign-mandate`, `create-mandate`; manager routes `manager-upload-contract`, `manager-create-mandate`, `manager-upload-mandate`, `manager-mandate-document`; a user who is both gets two forms; each route is denied to the other role
 - [x] 3.3 Split forms, services, views and urls, move the manager's forms under the manager's actions of the agreement page and the mandate page, add `manager_create_mandate.html`
 
-## 4. Documentation
+## 4. Place of signing (red, then green)
 
-- [x] 4.1 Correct the delta specs of `document-signing` and `contract-text-signing` and update ADR 0031
-- [x] 4.2 Update the manager guide for agreements
-- [x] 4.3 German translations for all new and changed strings
-- [x] 4.4 Run the full test suite with coverage; run pre-commit on all changed files and fix all errors
+- [x] 4.1 Add tests: every form on which a member signs requires the place of signing and suggests the organization's city, the manager's forms and the countersignature do not ask for it; the signature page shows the place; the mandate signed online shows place, date and signer on its first page and no empty lines, the paper mandate keeps its lines; the place is stored with the agreement and the mandate, shown on their pages and cleared by an uploaded scan
+- [x] 4.2 Add `MemberSigningFields` with the place, the fields `Agreement.signing_place` and `SepaMandate.signing_place` with their migration, pass the place through the signing services and render it in `append_signature_page` and `render_mandate`
+
+## 5. Documentation
+
+- [x] 5.1 Correct the delta specs of `document-signing` and `contract-text-signing` and update ADR 0031
+- [x] 5.2 Update the manager guide for agreements
+- [x] 5.3 German translations for all new and changed strings
+- [ ] 5.4 Run the full test suite with coverage; run pre-commit on all changed files and fix all errors

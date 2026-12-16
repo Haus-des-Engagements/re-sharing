@@ -46,6 +46,16 @@ def _organization_agreements_url(organization) -> str:
     return f"{organization.get_absolute_url()}#agreements"
 
 
+def _signing_form(form_class, organization, **kwargs):
+    """A form on which a member signs for the organization. The place of
+    signing is suggested from the organization's address."""
+    return form_class(
+        signing_for=organization.name,
+        initial={"signing_place": organization.city},
+        **kwargs,
+    )
+
+
 def _refused(request, error: AgreementError):
     messages.error(request, error.message)
 
@@ -73,7 +83,7 @@ def apply_view(request, organization, kind):
     if not (kind.is_active and kind.accepting_applications):
         raise PermissionDenied
 
-    form = ApplicationForm(kind=kind, signing_for=organization.name)
+    form = _signing_form(ApplicationForm, organization, kind=kind)
     if request.method == "POST":
         form = ApplicationForm(
             data=request.POST, kind=kind, signing_for=organization.name
@@ -127,7 +137,7 @@ def show_agreement_view(request, agreement):
         "can_delete": is_manager and selectors.agreement_can_be_deleted(agreement),
         "can_administer": can_administer,
         "is_member": is_member,
-        "sign_form": SignDocumentForm(signing_for=organization.name)
+        "sign_form": _signing_form(SignDocumentForm, organization)
         if can_sign
         else None,
         "upload_form": UploadSignedDocumentForm() if can_upload else None,
@@ -168,7 +178,8 @@ def sign_contract_view(request, agreement):
         _show_form_errors(request, form)
         return redirect(agreement.get_absolute_url())
     try:
-        services.sign_contract(request.user, agreement, form.signature)
+        place = form.cleaned_data["signing_place"]
+        services.sign_contract(request.user, agreement, form.signature, place)
     except AgreementError as error:
         _refused(request, error)
     else:
@@ -213,7 +224,7 @@ def create_mandate_view(request, agreement):
     if agreement.open_mandate is not None:
         return redirect(agreement.open_mandate.get_absolute_url())
 
-    form = MandateForm(signing_for=organization.name)
+    form = _signing_form(MandateForm, organization)
     if request.method == "POST":
         form = MandateForm(data=request.POST, signing_for=organization.name)
         if form.is_valid():
@@ -260,7 +271,7 @@ def show_mandate_view(request, mandate):
         "agreement": agreement,
         "iban": mandate.iban if is_manager else mandate.masked_iban,
         "is_manager": is_manager,
-        "sign_form": SignDocumentForm(signing_for=agreement.organization.name)
+        "sign_form": _signing_form(SignDocumentForm, agreement.organization)
         if can_sign
         else None,
         "mandate_statement": documents.mandate_statement(agreement),
@@ -284,7 +295,8 @@ def sign_mandate_view(request, mandate):
         _show_form_errors(request, form)
         return redirect(mandate.get_absolute_url())
     try:
-        services.sign_mandate(request.user, mandate, form.signature)
+        place = form.cleaned_data["signing_place"]
+        services.sign_mandate(request.user, mandate, form.signature, place)
     except AgreementError as error:
         _refused(request, error)
     else:

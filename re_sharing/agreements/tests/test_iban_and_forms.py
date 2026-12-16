@@ -11,7 +11,7 @@ from re_sharing.agreements.iban import normalize_iban
 from re_sharing.agreements.iban import validate_iban
 from re_sharing.agreements.tests.factories import VALID_IBAN
 from re_sharing.agreements.tests.factories import pdf_file
-from re_sharing.utils.tests.helpers import signature_data
+from re_sharing.agreements.tests.helpers import signing_data
 
 
 class IbanTest(SimpleTestCase):
@@ -111,7 +111,7 @@ class UploadSignedDocumentFormTest(TestCase):
 
     def test_takes_no_signature(self):
         form = UploadSignedDocumentForm(
-            data={"signed_on": "2027-02-01", **signature_data()},
+            data={"signed_on": "2027-02-01", **signing_data()},
             files={"signed_document": pdf_file()},
         )
 

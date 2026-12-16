@@ -4230,3 +4230,9 @@ msgstr "Mandat unterschreiben"
 
 msgid "Sign the mandate to save it."
 msgstr "Unterschreibe das Mandat, um es zu speichern."
+
+msgid "Place of signing"
+msgstr "Ort der Unterschrift"
+
+msgid "Given when signing online. Empty for an uploaded scan."
+msgstr "Wird bei der Online-Unterschrift angegeben. Leer bei einem hochgeladenen Scan."

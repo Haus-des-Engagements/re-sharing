@@ -502,8 +502,21 @@ def mandate_statement(agreement) -> list[str]:
     ]
 
 
-def render_mandate(mandate) -> bytes:
-    """One page: creditor, reference, standard wording and debtor data."""
+@dataclass(frozen=True)
+class MandateSigning:
+    """Where, when and by whom a mandate is signed online."""
+
+    place: str
+    signed_on: date
+    name: str
+
+
+def render_mandate(mandate, signing: MandateSigning | None = None) -> bytes:
+    """One page: creditor, reference, standard wording and debtor data.
+
+    Without ``signing`` it ends with empty lines for place, date and
+    signature, to be signed on paper. With it, place and date are filled in
+    and the signature line points to the signature page that follows."""
     agreement = mandate.agreement
     organization = agreement.organization
     creditor = settings.SEPA_CREDITOR_NAME
@@ -532,7 +545,15 @@ def render_mandate(mandate) -> bytes:
     page.row("Kreditinstitut", mandate.bank_name)
     page.row("IBAN", _grouped_iban(mandate.iban))
     page.row("BIC", mandate.bic)
-    page.signature_lines()
+    if signing is None:
+        page.signature_lines()
+    else:
+        page.y -= 12
+        page.row("Ort, Datum", f"{signing.place}, {format_date(signing.signed_on)}")
+        page.row(
+            "Unterschrift",
+            f"Elektronisch unterzeichnet von {signing.name}, siehe Unterschriftsseite",
+        )
 
     pdf.showPage()
     pdf.save()

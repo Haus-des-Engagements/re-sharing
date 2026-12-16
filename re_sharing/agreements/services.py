@@ -99,39 +99,46 @@ def _new_mandate(agreement: Agreement, form) -> SepaMandate:
     )
 
 
-def _sign_mandate(user, mandate: SepaMandate, signature: Signature) -> None:
-    """Make the generated mandate, signed for the organization, the mandate's
-    signed document."""
+def _sign_mandate(user, mandate: SepaMandate, signature: Signature, place: str) -> None:
+    """Make the generated mandate, signed for the organization at ``place``
+    today, the mandate's signed document."""
     agreement = mandate.agreement
     if not is_confirmed_member(user, agreement.organization):
         raise PermissionDenied
+    today = timezone.localdate()
+    signing = documents.MandateSigning(
+        place=place, signed_on=today, name=signature.name
+    )
     content = append_signature_page(
-        documents.render_mandate(mandate),
+        documents.render_mandate(mandate, signing),
         signature,
         document_name=f"SEPA-Lastschriftmandat {mandate.reference}",
         on_behalf_of=agreement.organization.name,
         function=agreement.contact_person_function,
         user=user,
+        place=place,
     )
-    mandate.signed_on = timezone.localdate()
+    mandate.signed_on = today
+    mandate.signing_place = place
     mandate.signed_document = ContentFile(content, name="mandate.pdf")
 
 
-def _save_new_mandate(user, mandate: SepaMandate, signature=None) -> SepaMandate:
+def _save_new_mandate(user, mandate: SepaMandate, signing=None) -> SepaMandate:
     """Save with the next free reference, also when another mandate took the
-    number in the meantime."""
+    number in the meantime. ``signing`` is the signature and the place of a
+    mandate that is signed online."""
     for _attempt in range(MANDATE_SAVE_ATTEMPTS - 1):
         try:
-            return _save_mandate(user, mandate, signature)
+            return _save_mandate(user, mandate, signing)
         except IntegrityError:
             mandate.reference = generate_mandate_reference()
-    return _save_mandate(user, mandate, signature)
+    return _save_mandate(user, mandate, signing)
 
 
-def _save_mandate(user, mandate: SepaMandate, signature=None) -> SepaMandate:
-    if signature:
+def _save_mandate(user, mandate: SepaMandate, signing=None) -> SepaMandate:
+    if signing:
         # Signed on every attempt, since the PDF shows the reference.
-        _sign_mandate(user, mandate, signature)
+        _sign_mandate(user, mandate, *signing)
     with transaction.atomic(), set_actor(user):
         mandate.save()
     return mandate
@@ -144,12 +151,16 @@ def create_mandate(user, agreement: Agreement, form) -> SepaMandate:
     if not form.signature:
         msg = _("Sign the mandate to save it.")
         raise AgreementError(msg)
-    return _save_new_mandate(user, _new_mandate(agreement, form), form.signature)
+    signing = (form.signature, form.cleaned_data["signing_place"])
+    return _save_new_mandate(user, _new_mandate(agreement, form), signing)
 
 
-def sign_mandate(user, mandate: SepaMandate, signature: Signature) -> SepaMandate:
-    """A member of the organization signs a mandate online: one that has no
-    signed document yet, or again while the agreement is submitted."""
+def sign_mandate(
+    user, mandate: SepaMandate, signature: Signature, place: str
+) -> SepaMandate:
+    """A member of the organization signs a mandate online at ``place``: one
+    that has no signed document yet, or again while the agreement is
+    submitted."""
     if not is_confirmed_member(user, mandate.agreement.organization):
         raise PermissionDenied
     if mandate.revoked_on is not None:
@@ -163,7 +174,7 @@ def sign_mandate(user, mandate: SepaMandate, signature: Signature) -> SepaMandat
         raise AgreementError(msg)
 
     with set_actor(user):
-        _sign_mandate(user, mandate, signature)
+        _sign_mandate(user, mandate, signature, place)
         mandate.save()
     return mandate
 
@@ -196,6 +207,8 @@ def upload_signed_mandate(user, mandate: SepaMandate, form) -> SepaMandate:
     with set_actor(user):
         mandate.signed_document = form.cleaned_data["signed_document"]
         mandate.signed_on = form.cleaned_data["signed_on"]
+        # The place belonged to the online signature that the scan replaces.
+        mandate.signing_place = ""
         mandate.save()
     return mandate
 
@@ -247,10 +260,12 @@ def agreement_from_application(organization, kind, form, user) -> Agreement:
     )
 
 
-def _sign_contract(user, agreement: Agreement, signature: Signature) -> None:
-    """Make the generated contract, signed for the organization, the
-    agreement's signed document. The contract holds the kind's contract text
-    as it stands now."""
+def _sign_contract(
+    user, agreement: Agreement, signature: Signature, place: str
+) -> None:
+    """Make the generated contract, signed for the organization at ``place``
+    today, the agreement's signed document. The contract holds the kind's
+    contract text as it stands now."""
     if not contract_can_be_signed_online(user, agreement):
         raise PermissionDenied
     content = append_signature_page(
@@ -260,8 +275,10 @@ def _sign_contract(user, agreement: Agreement, signature: Signature) -> None:
         on_behalf_of=agreement.organization.name,
         function=agreement.contact_person_function,
         user=user,
+        place=place,
     )
     agreement.signed_on = timezone.localdate()
+    agreement.signing_place = place
     agreement.signed_document = ContentFile(content, name="contract.pdf")
 
 
@@ -286,7 +303,7 @@ def create_agreement(user, organization, kind, form) -> Agreement:
         raise AgreementError(msg)
 
     agreement = agreement_from_application(organization, kind, form, user)
-    _sign_contract(user, agreement, form.signature)
+    _sign_contract(user, agreement, form.signature, form.cleaned_data["signing_place"])
     with transaction.atomic(), set_actor(user):
         agreement.save()
         transaction.on_commit(
@@ -301,9 +318,11 @@ def _refuse_closed_contract(agreement: Agreement) -> None:
         raise AgreementError(msg)
 
 
-def sign_contract(user, agreement: Agreement, signature: Signature) -> Agreement:
-    """A member of the organization signs the contract online, also again,
-    while the agreement is submitted."""
+def sign_contract(
+    user, agreement: Agreement, signature: Signature, place: str
+) -> Agreement:
+    """A member of the organization signs the contract online at ``place``,
+    also again, while the agreement is submitted."""
     if not is_confirmed_member(user, agreement.organization):
         raise PermissionDenied
     _refuse_closed_contract(agreement)
@@ -312,7 +331,7 @@ def sign_contract(user, agreement: Agreement, signature: Signature) -> Agreement
         raise AgreementError(msg)
 
     with set_actor(user):
-        _sign_contract(user, agreement, signature)
+        _sign_contract(user, agreement, signature, place)
         agreement.save()
     return agreement
 
@@ -326,6 +345,8 @@ def upload_signed_contract(user, agreement: Agreement, form) -> Agreement:
     with set_actor(user):
         agreement.signed_document = form.cleaned_data["signed_document"]
         agreement.signed_on = form.cleaned_data["signed_on"]
+        # The place belonged to the online signature that the scan replaces.
+        agreement.signing_place = ""
         agreement.save()
     return agreement
 

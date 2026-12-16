@@ -2,12 +2,17 @@
 
 ### Requirement: Generated SEPA mandate
 
-The system SHALL generate the SEPA mandate as a separate PDF containing the creditor's name, address and identifier, the mandate reference, the standard wording of a recurring core direct debit mandate including the refund notice, the agreement's kind, the debtor organization and its address, account holder, bank, IBAN, BIC, and lines for place, date and signature. The mandate page SHALL offer it for download to managers within scope, as long as the mandate is not revoked; members of the organization SHALL NOT be offered the unsigned mandate. Where a member signs a mandate online, the page SHALL show the creditor's name, address and identifier, the agreement's kind and the mandate's wording including the refund notice above the signature. The mandate SHALL be generated on request, not stored, and never attached to emails.
+The system SHALL generate the SEPA mandate as a separate PDF containing the creditor's name, address and identifier, the mandate reference, the standard wording of a recurring core direct debit mandate including the refund notice, the agreement's kind, the debtor organization and its address, account holder, bank, IBAN and BIC. Generated to be signed on paper, it SHALL end with empty lines for place, date and signature. Signed online, it SHALL show the place and date of signing and name the signer with a reference to the signature page instead of those lines. The mandate page SHALL offer it for download to managers within scope, as long as the mandate is not revoked; members of the organization SHALL NOT be offered the unsigned mandate. Where a member signs a mandate online, the page SHALL show the creditor's name, address and identifier, the agreement's kind and the mandate's wording including the refund notice above the signature. The mandate SHALL be generated on request, not stored, and never attached to emails.
 
 #### Scenario: Manager downloads the mandate before it is signed
 
 - **WHEN** a manager within scope opens the mandate document of a mandate saved without signed PDF
 - **THEN** the PDF contains the mandate reference, the creditor identifier, the account holder and the full IBAN
+
+#### Scenario: Mandate signed online
+
+- **WHEN** a member signs a mandate online in "Example City"
+- **THEN** the first page of the signed mandate shows "Example City" with the date of signing and the signer's name, and no empty signature line
 
 #### Scenario: Wording where a member signs
 

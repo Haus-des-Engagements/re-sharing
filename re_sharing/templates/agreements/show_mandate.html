@@ -52,7 +52,12 @@
         <td class="first-column">{% trans "Signed mandate" %}</td>
         <td>
           {% if mandate.signed_document %}
-            <a href="{{ mandate.signed_document.url }}">{% trans "Download" %}</a> ({{ mandate.signed_on }})
+            <a href="{{ mandate.signed_document.url }}">{% trans "Download" %}</a>
+            {% if mandate.signing_place %}
+              ({{ mandate.signed_on }}, {{ mandate.signing_place }})
+            {% else %}
+              ({{ mandate.signed_on }})
+            {% endif %}
           {% else %}
             {% trans "Not signed yet." %}
           {% endif %}

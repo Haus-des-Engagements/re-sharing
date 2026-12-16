@@ -31,13 +31,17 @@ from re_sharing.agreements.tests.helpers import make_admin
 from re_sharing.agreements.tests.helpers import make_booker
 from re_sharing.agreements.tests.helpers import make_manager
 from re_sharing.agreements.tests.helpers import make_pending_booker
+from re_sharing.agreements.tests.helpers import signing_data
 from re_sharing.organizations.tests.factories import OrganizationGroupFactory
-from re_sharing.utils.tests.helpers import signature_data
 
 
 def _signed_mandate_form():
     """The mandate form of a member: bank data and the signature."""
-    data = {"account_holder": "Example e.V.", "iban": VALID_IBAN, **signature_data()}
+    data = {
+        "account_holder": "Example e.V.",
+        "iban": VALID_IBAN,
+        **signing_data(),
+    }
     form = MandateForm(data=data, signing_for="Example e.V.")
     assert form.is_valid(), form.errors
     return form
@@ -203,12 +207,12 @@ class UploadAndRevokeMandateTest(TestCase):
         return form
 
     def _signature(self):
-        form = SignDocumentForm(data=signature_data(), signing_for="Example e.V.")
+        form = SignDocumentForm(data=signing_data(), signing_for="Example e.V.")
         assert form.is_valid(), form.errors
         return form.signature
 
     def test_member_signs(self):
-        sign_mandate(self.admin, self.mandate, self._signature())
+        sign_mandate(self.admin, self.mandate, self._signature(), "Example City")
 
         self.mandate.refresh_from_db()
         assert self.mandate.is_active
@@ -230,13 +234,15 @@ class UploadAndRevokeMandateTest(TestCase):
 
     def test_manager_cannot_sign_for_the_organization(self):
         with pytest.raises(PermissionDenied):
-            sign_mandate(make_manager(), self.mandate, self._signature())
+            sign_mandate(
+                make_manager(), self.mandate, self._signature(), "Example City"
+            )
 
     def test_denied_for_foreign_users(self):
         other = make_admin(AgreementFactory().organization)
 
         with pytest.raises(PermissionDenied):
-            sign_mandate(other, self.mandate, self._signature())
+            sign_mandate(other, self.mandate, self._signature(), "Example City")
         with pytest.raises(PermissionDenied):
             upload_signed_mandate(other, self.mandate, self._upload_form())
 
@@ -245,7 +251,7 @@ class UploadAndRevokeMandateTest(TestCase):
         self.mandate.save()
 
         with pytest.raises(AgreementError):
-            sign_mandate(self.admin, self.mandate, self._signature())
+            sign_mandate(self.admin, self.mandate, self._signature(), "Example City")
         with pytest.raises(AgreementError):
             upload_signed_mandate(make_manager(), self.mandate, self._upload_form())
 

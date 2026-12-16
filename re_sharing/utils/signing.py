@@ -234,16 +234,20 @@ def append_signature_page(  # noqa: PLR0913
     function: str,
     user,
     signed_at=None,
+    place: str = "",
 ) -> bytes:
     """``pdf`` followed by one page with the signature. The source pages are
-    copied unchanged; signing again appends a further page."""
+    copied unchanged; signing again appends a further page. ``place`` is
+    where it was signed, if the form asked for it."""
     signed_at = timezone.localtime(signed_at or timezone.now())
+    where = [("Ort", place)] if place else []
     page = _signature_page(
         signature.image,
         head=[("Dokument", document_name), ("Unterzeichnet für", on_behalf_of)],
         rows=[
             ("Name", signature.name),
             ("Funktion", function or "-"),
+            *where,
             ("Datum und Uhrzeit", f"{signed_at:%d.%m.%Y, %H:%M} Uhr"),
             ("Benutzerkonto", user.email),
         ],

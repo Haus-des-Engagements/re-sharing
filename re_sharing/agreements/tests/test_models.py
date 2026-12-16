@@ -118,6 +118,14 @@ class AgreementModelTest(TestCase):
 
         AgreementFactory(organization=agreement.organization, kind=agreement.kind)
 
+    def test_place_of_signing_is_empty_unless_signed_online(self):
+        agreement = AgreementFactory(with_signed_document=True)
+        mandate = SepaMandateFactory()
+
+        assert agreement.signing_place == ""
+        assert mandate.signing_place == ""
+        agreement.full_clean()
+
     def test_signed_document_completeness(self):
         assert not AgreementFactory().has_complete_signed_document
         assert AgreementFactory(with_signed_document=True).has_complete_signed_document

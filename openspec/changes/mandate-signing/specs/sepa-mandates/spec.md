@@ -2,13 +2,24 @@
 
 ### Requirement: One active mandate per agreement
 
-The system SHALL allow a mandate to be added to an agreement, capturing account holder, IBAN, BIC and bank name. A confirmed member of the organization SHALL add a mandate by signing it online; the signature SHALL be required, and members SHALL NOT upload a signed mandate or save one without signing. A manager within scope SHALL add a mandate with a signed mandate PDF and its signature date, either at once or later. A mandate SHALL be active when it has a signed PDF and is not revoked. At most one non-revoked mandate SHALL exist per agreement. A mandate without signed PDF SHALL show its reference and bank data on its page, to a member of the organization together with the mandate's wording and the online signature, and to a manager together with a download of the generated mandate document, prefilled with reference and bank data as described in `agreement-documents`, and an upload for the signed PDF. Signing and the manager's actions SHALL be separate forms with separate addresses; no form SHALL offer a signature and an upload together.
+The system SHALL allow a mandate to be added to an agreement, capturing account holder, IBAN, BIC and bank name. A confirmed member of the organization SHALL add a mandate by signing it online, giving the place of signing, which the form suggests from the organization's city; place and signature SHALL be required, the place SHALL be stored with the mandate and shown on its page next to the signing date, and members SHALL NOT upload a signed mandate or save one without signing. A manager within scope SHALL add a mandate with a signed mandate PDF and its signature date, either at once or later. A mandate SHALL be active when it has a signed PDF and is not revoked. At most one non-revoked mandate SHALL exist per agreement. A mandate without signed PDF SHALL show its reference and bank data on its page, to a member of the organization together with the mandate's wording and the online signature, and to a manager together with a download of the generated mandate document, prefilled with reference and bank data as described in `agreement-documents`, and an upload for the signed PDF. Signing and the manager's actions SHALL be separate forms with separate addresses; no form SHALL offer a signature and an upload together.
 
 #### Scenario: Applicant adds a mandate
 
 - **WHEN** a confirmed admin of the organization adds a mandate with valid bank data and their signature to a submitted agreement
 - **THEN** an active mandate exists for the agreement
-- **AND** its signed document is the generated mandate followed by the signature page, with today as signing date
+- **AND** its signed document is the generated mandate, which names the place and today's date of signing and the signer, followed by the signature page, with today as signing date
+
+#### Scenario: Place of signing kept
+
+- **WHEN** a member signs a mandate in "Example City"
+- **THEN** the mandate page shows "Example City" next to the signing date
+- **AND** a scan uploaded later by a manager clears the stored place
+
+#### Scenario: Member without place of signing
+
+- **WHEN** a confirmed admin submits bank data and a signature without a place of signing
+- **THEN** the form is rejected and no mandate exists
 
 #### Scenario: Member without signature
 

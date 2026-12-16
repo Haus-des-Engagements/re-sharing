@@ -25,7 +25,8 @@ ADR 0029 decided that the upload stays wherever a document is signed online, and
 - **Member and manager actions are separate.** Signing has its own forms and addresses, open to members of the organization; uploading a scan, entering a paper mandate and downloading the unsigned mandate have their own under the manager's actions, open to managers in scope. No form offers a signature and an upload together, also not to a user who is both.
 - **Nothing is versioned.** Each signed PDF holds the text it was signed with. Changing the contract text changes what later applicants sign and nothing that is stored.
 
-- **Mandates follow the contract.** A member adds a SEPA mandate by signing it online: the form shows the mandate's wording, takes the bank data and requires the signature. Saving bank data without signing, the upload of a scan and the download of the unsigned mandate with its reference are a manager's, for mandates that are signed on paper.
+- **Mandates follow the contract.** A member adds a SEPA mandate by signing it online: the form shows the mandate's wording, takes the bank data and requires the signature. Saving bank data without signing, the upload of a scan and the download of the unsigned mandate with its reference are a manager's, for mandates that are signed on paper. A mandate names the place and date of signing: the signed mandate shows place, date and signer where the paper version has its empty lines.
+- **The place of signing is asked and kept.** Wherever a member signs online, contract or mandate, the form asks for the place, suggested from the organization's city. It stands on the signature page and is stored with the agreement or mandate, the one piece of a signature that is kept outside the PDF. An uploaded scan clears it.
 
 The registration document is not affected: it keeps the upload next to the online signature, as decided in ADR 0029.
 

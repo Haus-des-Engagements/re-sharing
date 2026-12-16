@@ -45,6 +45,20 @@ Alternative: keeping the download for members to read. It is the print-and-uploa
 
 The generated mandate without signature exists to be signed on paper. Its download on the mandate page and the prefilled mandate on the manager's mandate form answer to managers in scope only. The member's form has no preview request; a posted `preview` is ignored.
 
+### D5: Place of signing, asked, shown and stored
+
+The guidelines of the European Payments Council for the appearance of mandates list the date and location of signing and the debtor's signature among the mandatory elements of a mandate form. The generated mandate had lines for them, which stayed empty when it was signed online.
+
+Every form on which a member signs asks for the place of signing: the application, the mandate form and the form to sign a contract or mandate later. They share `MemberSigningFields`: place, typed name and drawn signature, all required. The place is a short text suggested from the organization's city. Contracts get it for the same reason as mandates, a signed document names where it was signed, and so that both are signed the same way. The manager's forms and the countersignature do not ask for it.
+
+It is used in three places:
+
+- **Signature page.** `append_signature_page` shows the place as "Ort" when it is given.
+- **Mandate.** `render_mandate` takes place, date and signer and prints them where the paper version has its lines: "Ort, Datum" with both values, "Unterschrift" with a reference to the signature page. Without them it renders the empty lines, for the manager's paper mandate.
+- **Database.** `Agreement.signing_place` and `SepaMandate.signing_place` hold the place of an online signature and are shown next to the signing date on their pages. An uploaded scan clears the field: its place stands on the paper.
+
+Alternative: writing the place into the PDF only, as the typed name is. Then nothing but the document could answer where an agreement was signed.
+
 ## Risks / Trade-offs
 
 - [A member can no longer save bank data and sign later] → Intended, as for the application. A failed submit keeps the bank data in the form; only the drawing has to be made again.

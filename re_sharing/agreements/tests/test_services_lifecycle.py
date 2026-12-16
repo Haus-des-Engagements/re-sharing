@@ -40,6 +40,7 @@ from re_sharing.agreements.tests.helpers import make_admin
 from re_sharing.agreements.tests.helpers import make_booker
 from re_sharing.agreements.tests.helpers import make_manager
 from re_sharing.agreements.tests.helpers import make_pending_booker
+from re_sharing.agreements.tests.helpers import signing_data
 from re_sharing.organizations.models import EmailTemplate
 from re_sharing.organizations.models import Organization
 from re_sharing.organizations.tests.factories import EmailTemplateFactory
@@ -49,7 +50,6 @@ from re_sharing.resources.models import PermanentCode
 from re_sharing.resources.tests.factories import AccessFactory
 from re_sharing.resources.tests.factories import PermanentCodeFactory
 from re_sharing.users.tests.factories import UserFactory
-from re_sharing.utils.tests.helpers import signature_data
 
 BERLIN = ZoneInfo("Europe/Berlin")
 EmailType = EmailTemplate.EmailTypeChoices
@@ -80,7 +80,7 @@ def _membership_form(kind, **overrides):
 def _signed(kind, data):
     """A valid application form, signed as the application page requires."""
     form = ApplicationForm(
-        data={**data, **signature_data()}, kind=kind, signing_for="Example Club"
+        data={**data, **signing_data()}, kind=kind, signing_for="Example Club"
     )
     assert form.is_valid(), form.errors
     return form
@@ -161,6 +161,8 @@ class CreateAgreementTest(TestCase):
             assert expected in contract, expected
         for expected in ["Ada Example", "Example Club", "Treasurer", self.admin.email]:
             assert expected in signature_page, expected
+        assert "Example City" in signature_page
+        assert agreement.signing_place == "Example City"
 
     def test_kind_without_contract_text_is_signed_on_its_data(self):
         kind = MembershipKindFactory(contract_text="")
@@ -278,6 +280,14 @@ class UploadSignedContractTest(TestCase):
         agreement.refresh_from_db()
         assert agreement.has_complete_signed_document
         assert agreement.signed_on == date(2027, 2, 1)
+
+    def test_upload_clears_the_place_of_an_online_signature(self):
+        agreement = AgreementFactory(with_signed_document=True, signing_place="Bonn")
+
+        upload_signed_contract(make_manager(), agreement, self._form())
+
+        agreement.refresh_from_db()
+        assert agreement.signing_place == ""
 
     def test_manager_uploads_to_an_active_agreement(self):
         agreement = AgreementFactory(status=Agreement.Status.ACTIVE)

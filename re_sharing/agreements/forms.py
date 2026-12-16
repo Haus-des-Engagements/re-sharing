@@ -13,6 +13,7 @@ from .fields import add_detail_fields
 from .fields import details_from
 from .iban import normalize_iban
 from .iban import validate_iban
+from .models import SIGNING_PLACE_MAX_LENGTH
 from .models import Agreement
 
 BIC_PATTERN = re.compile(r"^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$")
@@ -48,14 +49,23 @@ class UploadSignedDocumentForm(SignedUploadFields):
     document_required = True
 
 
-class SignDocumentForm(SignatureFields):
-    """A member signs a contract or a mandate online for ``signing_for``,
-    their organization."""
+class MemberSigningFields(SignatureFields):
+    """How a member of an organization signs online for ``signing_for``, the
+    organization: the place of signing, the typed name and the drawn
+    signature, all required. They end the form."""
+
+    signing_place = forms.CharField(
+        label=_("Place of signing"), max_length=SIGNING_PLACE_MAX_LENGTH
+    )
 
     def __init__(self, *args, signing_for, **kwargs):
         super().__init__(
             *args, signing_for=signing_for, signature_required=True, **kwargs
         )
+
+
+class SignDocumentForm(MemberSigningFields):
+    """A member signs a contract or a mandate that already exists."""
 
 
 class MandateDataForm(forms.Form):
@@ -78,14 +88,9 @@ class MandateDataForm(forms.Form):
         return bic
 
 
-class MandateForm(SignatureFields, MandateDataForm):
-    """A member adds a mandate by signing it for ``signing_for``, their
-    organization. The signature ends the form and is required."""
-
-    def __init__(self, *args, signing_for, **kwargs):
-        super().__init__(
-            *args, signing_for=signing_for, signature_required=True, **kwargs
-        )
+class MandateForm(MemberSigningFields, MandateDataForm):
+    """A member adds a mandate by signing it: the bank data, then the place
+    of signing and the signature."""
 
 
 class ManagerMandateForm(SignedUploadFields, MandateDataForm):
@@ -189,18 +194,9 @@ class AgreementDataForm(forms.Form):
         return details_from(self, self.kind)
 
 
-class ApplicationForm(SignatureFields, AgreementDataForm):
-    """An organization applies by signing: the signature for ``signing_for``,
-    the organization, ends the form and is required. There is no upload."""
-
-    def __init__(self, *args, kind, signing_for, **kwargs):
-        super().__init__(
-            *args,
-            kind=kind,
-            signing_for=signing_for,
-            signature_required=True,
-            **kwargs,
-        )
+class ApplicationForm(MemberSigningFields, AgreementDataForm):
+    """An organization applies by signing: the agreement's data, then the
+    place of signing and the signature. There is no upload."""
 
 
 class ManagerAgreementForm(SignedUploadFields, AgreementDataForm):

@@ -121,6 +121,7 @@ class SepaMandateInline(admin.StackedInline):
         "bic",
         "bank_name",
         "signed_on",
+        "signing_place",
         "signed_document",
         "revoked_on",
     ]

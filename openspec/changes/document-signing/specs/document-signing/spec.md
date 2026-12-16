@@ -36,7 +36,7 @@ Forms that offer online signing SHALL ask for the typed name and a drawn signatu
 
 ### Requirement: Signature page
 
-Signing SHALL produce a PDF consisting of the unchanged source pages followed by one signature page. The page SHALL show the document name, the party signed for, the drawn signature, the typed name, the function, date and time in Europe/Berlin, and the email address of the account that signed. The result SHALL be stored in the file field an upload would fill, with the day of signing as signing date. Signing a PDF that already ends with a signature page SHALL append a further page.
+Signing SHALL produce a PDF consisting of the unchanged source pages followed by one signature page. The page SHALL show the document name, the party signed for, the drawn signature, the typed name, the function, the place of signing where the form asked for it, date and time in Europe/Berlin, and the email address of the account that signed. The result SHALL be stored in the file field an upload would fill, with the day of signing as signing date. Signing a PDF that already ends with a signature page SHALL append a further page.
 
 #### Scenario: Page appended
 
