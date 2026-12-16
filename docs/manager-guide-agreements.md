@@ -18,8 +18,8 @@ Mitgliedschaften (und später Coworking) laufen jetzt komplett über re-sharing:
 1. **Die Organisation beantragt.** Nur bestätigte Organisationen können beantragen, und nur ihre Admins. Die Antragsseite zeigt den Vertragstext. Sie geben Beginn, Betrag und ihre Funktion ein und unterschreiben am Ende des Formulars online (Name eintippen, Unterschrift zeichnen). Ohne Unterschrift lässt sich der Antrag nicht absenden; einen Vertrag hochladen können Organisationen nicht mehr.
 2. **Mandat.** Danach geben sie ihre Bankdaten ein und unterschreiben das Mandat, ebenfalls online. Die Seite zeigt den Wortlaut des Mandats (Zahlungsempfänger, Gläubiger-ID, Ermächtigung); ohne Unterschrift lässt sich das Mandat nicht speichern.
 3. **Du bekommst eine E-Mail** über den neuen Antrag. Die Vereinbarung steht unter **Vereinbarungen verwalten** mit Status *Eingereicht*. Die Liste zeigt zu jeder Vereinbarung die Mandatsreferenz, solange das Mandat nicht widerrufen ist, und lässt sich nach *mit* und *ohne SEPA-Lastschriftmandat* filtern.
-4. **Du prüfst** den unterschriebenen Vertrag und das unterschriebene Mandat (Betrag, Unterschrift, Mandatsreferenz).
-5. **Zusagen** mit dem Datum der Vorstandsentscheidung. Das geht erst, wenn Vertrag *und* Mandat unterschrieben vorliegen. Bei der Zusage:
+4. **Du prüfst** den unterschriebenen Vertrag und, wenn schon vorhanden, das unterschriebene Mandat (Betrag, Unterschrift, Mandatsreferenz).
+5. **Zusagen** mit dem Datum der Vorstandsentscheidung. Das geht, sobald der Vertrag unterschrieben vorliegt. Ein Mandat ist dafür nicht nötig: Fehlt es noch, weist dich das Formular darauf hin, und die Beträge werden erst eingezogen, wenn ein Mandat unterschrieben ist (siehe *Einzüge ohne aktives Mandat* unten). Bei der Zusage:
    - kommt die Organisation automatisch in die passende Gruppe (z. B. Vereinsmitglieder),
    - bekommt sie eine E-Mail mit der Zusage,
    - wird – wenn sie mitten im Jahr beginnt – ein anteiliger Beitrag für den Rest des Jahres angelegt (pro vollem Monat nach dem Beginn ein Zwölftel). Betrag und Datum stehen in der Zusage-E-Mail.

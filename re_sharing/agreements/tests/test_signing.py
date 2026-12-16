@@ -1400,13 +1400,24 @@ class CountersignOnApprovalTest(TestCase):
 
         self._assert_untouched()
 
-    def test_missing_mandate_is_named_before_the_signature(self):
+    def test_countersigned_without_mandate(self):
+        SepaMandate.objects.all().delete()
+
+        self._approve()
+
+        self.agreement.refresh_from_db()
+        assert self.agreement.status == Agreement.Status.ACTIVE
+        expected_pages = 3
+        assert len(_stored(self.agreement.signed_document).pages) == expected_pages
+
+    def test_missing_signature_is_named_also_without_mandate(self):
         SepaMandate.objects.all().delete()
 
         with pytest.raises(AgreementError) as refused:
             self._approve(signature=None)
 
-        assert "mandate" in refused.value.message
+        assert "Sign the contract" in refused.value.message
+        self._assert_untouched()
 
     def test_kind_without_countersignature_is_approved_as_before(self):
         self.kind.requires_countersignature = False

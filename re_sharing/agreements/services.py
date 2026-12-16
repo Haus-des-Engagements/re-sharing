@@ -394,7 +394,11 @@ def approve_agreement(
     user, agreement: Agreement, decided_at, signature: Signature | None = None
 ) -> Agreement:
     """Record the board's approval: group, code, deposit, first period, email.
-    Kinds that require a countersignature get the manager's signature page."""
+    Kinds that require a countersignature get the manager's signature page.
+
+    A SEPA mandate is not required. Collections of an agreement without an
+    active mandate are created all the same and wait for one: they enter no
+    run until a mandate is signed."""
     from re_sharing.resources.services_permanent_code import (
         create_permanent_code_for_organization,
     )
@@ -406,12 +410,6 @@ def approve_agreement(
     _require_decision_rights(user, agreement)
     if not agreement.has_complete_signed_document:
         msg = _("The signed contract is missing.")
-        raise AgreementError(msg)
-    if agreement.active_mandate is None:
-        if agreement.open_mandate is not None:
-            msg = _("The signed SEPA mandate is missing.")
-        else:
-            msg = _("The SEPA mandate is missing.")
         raise AgreementError(msg)
 
     organization = agreement.organization

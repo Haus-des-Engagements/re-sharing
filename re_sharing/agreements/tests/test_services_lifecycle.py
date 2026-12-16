@@ -29,6 +29,7 @@ from re_sharing.agreements.services import end_agreement
 from re_sharing.agreements.services import end_expired_agreements
 from re_sharing.agreements.services import reject_agreement
 from re_sharing.agreements.services import upload_signed_contract
+from re_sharing.agreements.services_collections import collections_for_run
 from re_sharing.agreements.tests.factories import AgreementFactory
 from re_sharing.agreements.tests.factories import AgreementKindFactory
 from re_sharing.agreements.tests.factories import CollectionFactory
@@ -394,19 +395,47 @@ class ApproveAgreementTest(TestCase):
         with pytest.raises(AgreementError, match="contract"):
             approve_agreement(self.manager, self.agreement, date(2027, 3, 10))
 
-    def test_refused_without_mandate(self, mock_code_email):
+    def test_approved_without_mandate(self, mock_code_email):
         self.agreement.mandates_of_agreement.all().delete()
+        _templates(EmailType.AGREEMENT_APPROVED)
 
-        with pytest.raises(AgreementError, match="SEPA mandate is missing"):
+        with self.captureOnCommitCallbacks(execute=True):
             approve_agreement(self.manager, self.agreement, date(2027, 3, 10))
 
-    def test_refused_with_unsigned_mandate(self, mock_code_email):
+        self.agreement.refresh_from_db()
+        assert self.agreement.status == Agreement.Status.ACTIVE
+        assert self.agreement.organization.organization_groups.filter(
+            id=self.kind.organization_group_id
+        ).exists()
+        collections = list(self.agreement.collections_of_agreement.all())
+        expected_collections = 2
+        assert len(collections) == expected_collections
+        assert all(collection.mandate is None for collection in collections)
+        assert len(mail.outbox) == 1
+
+    def test_approved_with_unsigned_mandate(self, mock_code_email):
         mandate = self.agreement.mandates_of_agreement.get()
         mandate.signed_document = None
         mandate.save()
 
-        with pytest.raises(AgreementError, match="signed SEPA mandate"):
-            approve_agreement(self.manager, self.agreement, date(2027, 3, 10))
+        approve_agreement(self.manager, self.agreement, date(2027, 3, 10))
+
+        self.agreement.refresh_from_db()
+        assert self.agreement.status == Agreement.Status.ACTIVE
+        for collection in self.agreement.collections_of_agreement.all():
+            assert collection.mandate is None
+
+    def test_collections_without_mandate_wait_for_one(self, mock_code_email):
+        self.agreement.mandates_of_agreement.all().delete()
+        approve_agreement(self.manager, self.agreement, date(2027, 3, 10))
+        due = date(2027, 12, 31)
+        assert not collections_for_run(due).exists()
+
+        mandate = SepaMandateFactory(agreement=self.agreement)
+
+        waiting = list(collections_for_run(due))
+        assert waiting
+        assert all(c.agreement.active_mandate == mandate for c in waiting)
 
     def test_refused_outside_scope(self, mock_code_email):
         other = make_manager(OrganizationGroupFactory())

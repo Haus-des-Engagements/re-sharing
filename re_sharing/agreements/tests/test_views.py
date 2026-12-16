@@ -839,13 +839,50 @@ class ManagerAgreementViewsTest(TestCase):
         assert list(response.context["messages"])
 
     def test_approve_refused_shows_message(self, mock_code_email):
+        self.agreement.signed_document = None
+        self.agreement.save()
+
+        response = self._post(
+            "agreements:manager-approve-agreement", {"decided_at": "2027-10-12"}
+        )
+
+        assert "signed contract is missing" in response.content.decode()
+        self.agreement.refresh_from_db()
+        assert self.agreement.status == Agreement.Status.SUBMITTED
+
+    def test_approve_without_mandate(self, mock_code_email):
         self.agreement.mandates_of_agreement.all().delete()
 
         response = self._post(
             "agreements:manager-approve-agreement", {"decided_at": "2027-10-12"}
         )
 
-        assert "SEPA mandate is missing" in response.content.decode()
+        self.agreement.refresh_from_db()
+        assert self.agreement.status == Agreement.Status.ACTIVE
+        assert "The decision was recorded." in response.content.decode()
+
+    def test_approval_form_says_when_no_mandate_is_signed(self, mock_code_email):
+        url = self.agreement.get_absolute_url()
+        hint = "has no signed SEPA mandate"
+        assert hint not in self.client.get(url).content.decode()
+
+        mandate = self.agreement.mandates_of_agreement.get()
+        mandate.signed_document = None
+        mandate.save()
+        assert hint in self.client.get(url).content.decode()
+
+        mandate.delete()
+        content = self.client.get(url).content.decode()
+        assert hint in content
+        assert content.index(">Manage</h2>") < content.index(hint)
+
+    def test_members_get_no_hint_about_the_mandate(self, mock_code_email):
+        self.agreement.mandates_of_agreement.all().delete()
+        self.client.force_login(make_admin(self.agreement.organization))
+
+        content = self.client.get(self.agreement.get_absolute_url()).content.decode()
+
+        assert "has no signed SEPA mandate" not in content
 
     def test_reject(self, mock_code_email):
         self._post("agreements:manager-reject-agreement", {"decided_at": "2027-10-12"})

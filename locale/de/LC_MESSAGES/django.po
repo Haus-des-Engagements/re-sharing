@@ -3373,12 +3373,6 @@ msgstr "Nur aktive Vereinbarungen können beendet werden."
 msgid "The organization already has this agreement: %(agreement)s"
 msgstr "Die Organisation hat diese Vereinbarung bereits: %(agreement)s"
 
-msgid "The signed SEPA mandate is missing."
-msgstr "Das unterschriebene SEPA-Lastschriftmandat fehlt."
-
-msgid "The SEPA mandate is missing."
-msgstr "Das SEPA-Lastschriftmandat fehlt."
-
 msgid "No notified collections are due by this date."
 msgstr "Bis zu diesem Datum sind keine angekündigten Einzüge fällig."
 
@@ -4236,3 +4230,6 @@ msgstr "Ort der Unterschrift"
 
 msgid "Given when signing online. Empty for an uploaded scan."
 msgstr "Wird bei der Online-Unterschrift angegeben. Leer bei einem hochgeladenen Scan."
+
+msgid "This agreement has no signed SEPA mandate. It can be approved all the same; its fees are not collected until a mandate is signed."
+msgstr "Für diese Vereinbarung liegt kein unterschriebenes SEPA-Lastschriftmandat vor. Sie kann trotzdem zugesagt werden; die Beträge werden erst eingezogen, wenn ein Mandat unterschrieben ist."

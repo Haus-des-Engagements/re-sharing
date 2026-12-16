@@ -146,6 +146,7 @@ def show_agreement_view(request, agreement):
         ),
         "signatory_missing": agreement.kind.requires_countersignature
         and not selectors.signatory_title(request.user),
+        "mandate_missing": agreement.active_mandate is None,
         "end_form": EndAgreementForm(initial={"end_date": agreement.end_date}),
         "end_scheduled": agreement.status == Agreement.Status.ACTIVE
         and agreement.end_date is not None,

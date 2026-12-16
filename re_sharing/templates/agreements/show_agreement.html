@@ -194,6 +194,11 @@
             class="row g-2 align-items-end"
             action="{% url 'agreements:manager-approve-agreement' agreement=agreement.uuid %}">
         {% csrf_token %}
+        {% if mandate_missing %}
+          <p class="col-12 mb-0" id="mandate-missing">
+            {% trans "This agreement has no signed SEPA mandate. It can be approved all the same; its fees are not collected until a mandate is signed." %}
+          </p>
+        {% endif %}
         {% if signatory_missing %}
           <p class="col-12 mb-0">
             {% trans "This kind of agreement is countersigned. Only managers with a signatory title can approve it; you can reject it." %}
