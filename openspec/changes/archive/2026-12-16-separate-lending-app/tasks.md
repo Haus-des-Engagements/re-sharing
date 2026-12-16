@@ -81,7 +81,7 @@ Every implementation task is done test first: write the failing tests, then the 
 - [x] 9.6 Remove the item excludes and adapt their tests: invoice list and bundles (`bookings/services.py`, `views.py`, `tasks.py`), reminder and monthly overview commands, resources of a user, dashboard bookings, the bookings list exclude of 8.4, `CUSTOM_EMAIL_RESOURCE_TYPES`
 - [x] 9.7 Home statistics count bookings of rooms; booking report offers rooms and parking lots; tests that a loan changes neither, nor the invoice list, the reminders and the free bookings
 - [ ] 9.8 Translations; full test suite with coverage of at least 95 % and pre-commit; fix all errors. Done: 1969 tests and pre-commit pass on a checkout with this change only, `lending` is covered completely, no text to translate was added. Open: the total is 94.44 %; what is missing lies outside lending, mostly the door lock service
-- [ ] 9.9 Run the cleanup on a fresh copy of production; backup, deploy. Done: run on a dump of production of 2026-12-16 (design, "Production data"). Open: backup, deploy
+- [x] 9.9 Run the cleanup on a fresh copy of production; backup, deploy. Run on a dump of production of 2026-12-16 (design, "Production data"), then deployed
 
 ## 10. Records
 

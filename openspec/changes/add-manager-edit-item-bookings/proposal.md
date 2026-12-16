@@ -32,4 +32,4 @@ None.
 
 - `re_sharing/lending`: model `LoanComment` with migration and admin; services, selectors, forms, manager views, routes; templates of the manager's and the borrower's loan page.
 - Nothing outside `lending`.
-- Depends on `separate-lending-app`, whose specs it modifies; that change is archived first.
+- Builds on `separate-lending-app`, which is archived; its specs are the ones modified here.

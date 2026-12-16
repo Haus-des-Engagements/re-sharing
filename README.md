@@ -377,7 +377,7 @@ Run these once a day, for example from cron:
 
 ### Rolling out the lending app
 
-Lending moves out of the bookings in two deployments (see `openspec/changes/separate-lending-app`).
+Lending moves out of the bookings in two deployments (see `openspec/changes/archive/2026-12-16-separate-lending-app`).
 
 1. Restore a fresh dump into a database of its own, run `production-check.sql` on it, run the migrations and then `production-compare.sql`. Every "expect 0" must be 0 and old and new counts and amounts must be equal.
 2. Backup, then the first deployment. Its migrations copy lendable resources, booking groups, item bookings, time slots and closures into the lending tables and mark the organization groups that could borrow so far. Run `production-compare.sql` on production.

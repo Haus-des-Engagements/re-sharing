@@ -1,4 +1,4 @@
-Every implementation task is done test first: write the failing tests, then the code. `separate-lending-app` is archived before this change is started.
+Every implementation task is done test first: write the failing tests, then the code.
 
 ## 1. Cancelling without the limit
 
