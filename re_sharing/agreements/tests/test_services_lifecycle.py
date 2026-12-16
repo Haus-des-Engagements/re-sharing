@@ -19,7 +19,7 @@ from freezegun import freeze_time
 from pypdf import PdfReader
 
 from re_sharing.agreements.forms import ApplicationForm
-from re_sharing.agreements.forms import SignedDocumentForm
+from re_sharing.agreements.forms import UploadSignedDocumentForm
 from re_sharing.agreements.models import Agreement
 from re_sharing.agreements.models import Collection
 from re_sharing.agreements.services import AgreementError
@@ -28,7 +28,7 @@ from re_sharing.agreements.services import create_agreement
 from re_sharing.agreements.services import end_agreement
 from re_sharing.agreements.services import end_expired_agreements
 from re_sharing.agreements.services import reject_agreement
-from re_sharing.agreements.services import upload_signed_document
+from re_sharing.agreements.services import upload_signed_contract
 from re_sharing.agreements.tests.factories import AgreementFactory
 from re_sharing.agreements.tests.factories import AgreementKindFactory
 from re_sharing.agreements.tests.factories import CollectionFactory
@@ -262,9 +262,9 @@ class CreateAgreementTest(TestCase):
             )
 
 
-class UploadSignedDocumentTest(TestCase):
+class UploadSignedContractTest(TestCase):
     def _form(self):
-        form = SignedDocumentForm(
+        form = UploadSignedDocumentForm(
             data={"signed_on": "2027-02-01"}, files={"signed_document": pdf_file()}
         )
         assert form.is_valid()
@@ -273,7 +273,7 @@ class UploadSignedDocumentTest(TestCase):
     def test_manager_uploads(self):
         agreement = AgreementFactory()
 
-        upload_signed_document(make_manager(), agreement, self._form())
+        upload_signed_contract(make_manager(), agreement, self._form())
 
         agreement.refresh_from_db()
         assert agreement.has_complete_signed_document
@@ -282,49 +282,40 @@ class UploadSignedDocumentTest(TestCase):
     def test_manager_uploads_to_an_active_agreement(self):
         agreement = AgreementFactory(status=Agreement.Status.ACTIVE)
 
-        upload_signed_document(make_manager(), agreement, self._form())
+        upload_signed_contract(make_manager(), agreement, self._form())
 
         assert agreement.has_complete_signed_document
 
-    def test_file_of_a_member_is_refused(self):
+    def test_manager_out_of_scope_denied(self):
         agreement = AgreementFactory()
-        members = [
-            make_admin(agreement.organization),
-            make_booker(agreement.organization),
-        ]
 
-        for member in members:
-            with pytest.raises(AgreementError, match="sign the contract online"):
-                upload_signed_document(member, agreement, self._form())
+        with pytest.raises(PermissionDenied):
+            upload_signed_contract(
+                make_manager(OrganizationGroupFactory()), agreement, self._form()
+            )
 
-        agreement.refresh_from_db()
-        assert not agreement.has_complete_signed_document
-        assert agreement.signed_on is None
-
-    def test_file_of_a_member_does_not_replace_a_stored_contract(self):
+    def test_members_and_foreign_users_denied(self):
         agreement = AgreementFactory(with_signed_document=True)
         before = agreement.signed_document.name
+        users = [
+            make_admin(agreement.organization),
+            make_booker(agreement.organization),
+            make_pending_booker(agreement.organization),
+            UserFactory(),
+        ]
 
-        with pytest.raises(AgreementError):
-            upload_signed_document(
-                make_admin(agreement.organization), agreement, self._form()
-            )
+        for user in users:
+            with pytest.raises(PermissionDenied):
+                upload_signed_contract(user, agreement, self._form())
 
         agreement.refresh_from_db()
         assert agreement.signed_document.name == before
-
-    def test_pending_member_and_foreign_user_denied(self):
-        agreement = AgreementFactory()
-
-        for user in [make_pending_booker(agreement.organization), UserFactory()]:
-            with pytest.raises(PermissionDenied):
-                upload_signed_document(user, agreement, self._form())
 
     def test_closed_agreement_refused(self):
         agreement = AgreementFactory(status=Agreement.Status.REJECTED)
 
         with pytest.raises(AgreementError):
-            upload_signed_document(make_manager(), agreement, self._form())
+            upload_signed_contract(make_manager(), agreement, self._form())
 
 
 @override_settings(PRE_NOTIFICATION_DAYS=14)

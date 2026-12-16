@@ -22,9 +22,12 @@ ADR 0029 decided that the upload stays wherever a document is signed online, and
 - **The signed PDF is generated.** At signing the platform renders the kind's name, the agreement's data in a block of labels and values, and the contract text as it stands at that moment, and appends the signature page of ADR 0029. A kind without contract text yields a contract with the data only. There are no placeholders in the text and no layout beyond paragraphs, emphasis and lists.
 - **Applying means signing.** The online signature is required on every application. Applicants upload nothing, and there is no download of an unsigned contract.
 - **Members sign, managers upload.** While an agreement is submitted, members of its organization can sign again on the agreement page. A manager can upload a PDF that was signed by hand, when entering an agreement and on the agreement page, so that paper applications and past agreements can be recorded.
+- **Member and manager actions are separate.** Signing has its own forms and addresses, open to members of the organization; uploading a scan, entering a paper mandate and downloading the unsigned mandate have their own under the manager's actions, open to managers in scope. No form offers a signature and an upload together, also not to a user who is both.
 - **Nothing is versioned.** Each signed PDF holds the text it was signed with. Changing the contract text changes what later applicants sign and nothing that is stored.
 
-SEPA mandates and the registration document are not affected: they keep the upload next to the online signature, as decided in ADR 0029.
+- **Mandates follow the contract.** A member adds a SEPA mandate by signing it online: the form shows the mandate's wording, takes the bank data and requires the signature. Saving bank data without signing, the upload of a scan and the download of the unsigned mandate with its reference are a manager's, for mandates that are signed on paper.
+
+The registration document is not affected: it keeps the upload next to the online signature, as decided in ADR 0029.
 
 ## Consequences
 
@@ -34,4 +37,5 @@ SEPA mandates and the registration document are not affected: they keep the uplo
 - The contract text can only use what the editor offers: paragraphs, bold, italics, lists and links.
 - Paper applicants need a form that the platform no longer produces. It is kept outside the platform and recorded by a manager with the scan.
 - Once an agreement is decided, a member can no longer provide its contract, also when none is stored. A manager uploads it.
+- A member can no longer save bank data first and sign the mandate later. A mandate that awaits its signed document, for example an imported one, can still be signed by a member from its page.
 - The legal checks listed in ADR 0029 apply unchanged: the signature is still a simple electronic signature, now on a text shown in the browser.

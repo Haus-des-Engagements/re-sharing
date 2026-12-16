@@ -67,7 +67,7 @@ The system SHALL allow a user with a confirmed booking permission of any role on
 
 ### Requirement: Signed document
 
-An agreement SHALL carry a signed document (PDF, private storage) with its signing date. For an application it SHALL be the generated contract described in `agreement-documents` followed by the applicant's signature page, with the day of the application as signing date. The application page SHALL show the kind's intro text and contract text and SHALL NOT offer the upload of a signed PDF, a signing date or a download of the contract. While an agreement is submitted, a confirmed member of its organization SHALL be able to sign the contract on the agreement page, which adds a missing signed document or replaces the stored one; members SHALL NOT upload a signed document. A manager within scope SHALL be able to upload a signed PDF with its signing date while the agreement is submitted or active, and when creating an agreement as described in `manager-agreement-management`. An agreement SHALL record the applicant as its contact person. A stored signed document SHALL count as complete. Approval SHALL require a complete signed document.
+An agreement SHALL carry a signed document (PDF, private storage) with its signing date. For an application it SHALL be the generated contract described in `agreement-documents` followed by the applicant's signature page, with the day of the application as signing date. The application page SHALL show the kind's intro text and contract text and SHALL NOT offer the upload of a signed PDF, a signing date or a download of the contract. While an agreement is submitted, a confirmed member of its organization SHALL be able to sign the contract on the agreement page, which adds a missing signed document or replaces the stored one; members SHALL NOT upload a signed document. A manager within scope SHALL be able to upload a signed PDF with its signing date while the agreement is submitted or active, and when creating an agreement as described in `manager-agreement-management`. An agreement SHALL record the applicant as its contact person. Signing and uploading SHALL be separate forms with separate addresses: the signature in the contract section of the agreement page, the upload among the manager's actions. A stored signed document SHALL count as complete. Approval SHALL require a complete signed document.
 
 #### Scenario: Application page
 
@@ -93,8 +93,8 @@ An agreement SHALL carry a signed document (PDF, private storage) with its signi
 
 #### Scenario: Member uploads
 
-- **WHEN** a member who is not a manager posts a signed PDF to their submitted agreement
-- **THEN** the upload is refused and the stored signed document is unchanged
+- **WHEN** a member who is not a manager posts a signed PDF to the signing form or to the manager's upload
+- **THEN** nothing is stored and the upload is denied
 
 #### Scenario: Member of an active agreement
 
@@ -109,7 +109,12 @@ An agreement SHALL carry a signed document (PDF, private storage) with its signi
 #### Scenario: Manager is offered no signature
 
 - **WHEN** a manager who is not a member of the organization opens the agreement page
-- **THEN** the contract form offers the upload and no signature
+- **THEN** the manager's actions offer the upload and the page offers no signature
+
+#### Scenario: Member who is a manager
+
+- **WHEN** a member of the organization who is also a manager within scope opens a submitted agreement
+- **THEN** the contract section offers the signature and the manager's actions offer the upload, as two forms
 
 #### Scenario: Non-PDF rejected
 

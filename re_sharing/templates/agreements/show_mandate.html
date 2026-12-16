@@ -54,7 +54,7 @@
           {% if mandate.signed_document %}
             <a href="{{ mandate.signed_document.url }}">{% trans "Download" %}</a> ({{ mandate.signed_on }})
           {% else %}
-            {% trans "Not uploaded yet." %}
+            {% trans "Not signed yet." %}
           {% endif %}
         </td>
       </tr>
@@ -66,30 +66,36 @@
       {% endif %}
     </tbody>
   </table>
-  {% if not mandate.signed_document and not mandate.revoked_on %}
+  {% if sign_form %}
     <h2 class="mt-5">{% trans "Sign the mandate" %}</h2>
+    <div class="card card-body mb-3" id="mandate-statement">
+      {% for line in mandate_statement %}
+        <p {% if forloop.last %}class="mb-0"{% endif %}>{{ line }}</p>
+      {% endfor %}
+    </div>
+    <form method="post"
+          action="{% url 'agreements:sign-mandate' mandate=mandate.uuid %}">
+      {% csrf_token %}
+      {{ sign_form|crispy }}
+      <button type="submit" class="btn btn-primary">{% trans "Sign mandate" %}</button>
+    </form>
+  {% endif %}
+  {% if upload_form %}
+    <h2 class="mt-5">{% trans "Upload signed mandate" %}</h2>
     <p>
-      {% trans "Download the mandate, which already contains the mandate reference and the bank details, sign it and upload the scan below." %}
-      {% if upload_form.signature_image %}
-        {% trans "Or sign it online below." %}
-      {% endif %}
+      {% trans "Download the mandate, which already contains the mandate reference and the bank details, have it signed and upload the scan below." %}
     </p>
     <p>
       <a class="btn btn-outline-primary"
-         href="{% url 'agreements:mandate-document' mandate=mandate.uuid %}">{% trans "Download the mandate" %}</a>
+         href="{% url 'agreements:manager-mandate-document' mandate=mandate.uuid %}">{% trans "Download the mandate" %}</a>
     </p>
     <form method="post"
           enctype="multipart/form-data"
-          action="{% url 'agreements:upload-signed-mandate' mandate=mandate.uuid %}">
+          id="upload-mandate-form"
+          action="{% url 'agreements:manager-upload-mandate' mandate=mandate.uuid %}">
       {% csrf_token %}
       {{ upload_form|crispy }}
-      <button type="submit" class="btn btn-primary">
-        {% if upload_form.signature_image %}
-          {% trans "Sign or upload mandate" %}
-        {% else %}
-          {% trans "Upload signed mandate" %}
-        {% endif %}
-      </button>
+      <button type="submit" class="btn btn-outline-primary">{% trans "Upload signed mandate" %}</button>
     </form>
   {% endif %}
   {% if is_manager and not mandate.revoked_on %}

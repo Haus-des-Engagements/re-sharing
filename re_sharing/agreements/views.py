@@ -27,9 +27,11 @@ from .forms import DecisionForm
 from .forms import EndAgreementForm
 from .forms import ManagerAgreementEditForm
 from .forms import ManagerAgreementForm
+from .forms import ManagerMandateForm
 from .forms import MandateForm
 from .forms import RevokeMandateForm
-from .forms import SignedDocumentForm
+from .forms import SignDocumentForm
+from .forms import UploadSignedDocumentForm
 from .models import Agreement
 from .models import AgreementKind
 from .models import Collection
@@ -124,7 +126,11 @@ def show_agreement_view(request, agreement):
     agreement = _agreement_for(request, agreement)
     is_manager = selectors.manager_can_manage_agreement(request.user, agreement)
     can_administer = selectors.user_can_administer_agreement(request.user, agreement)
-    contract_form = _contract_form(request, agreement)
+    organization = agreement.organization
+    is_member = selectors.is_confirmed_member(request.user, organization)
+    # Members sign, managers upload: two forms that never share a page part.
+    can_sign = selectors.contract_can_be_signed_online(request.user, agreement)
+    can_upload = selectors.contract_can_be_uploaded(request.user, agreement)
     context = {
         "agreement": agreement,
         "details": detail_items(agreement),
@@ -134,7 +140,11 @@ def show_agreement_view(request, agreement):
         "is_manager": is_manager,
         "can_delete": is_manager and selectors.agreement_can_be_deleted(agreement),
         "can_administer": can_administer,
-        "upload_form": contract_form,
+        "is_member": is_member,
+        "sign_form": SignDocumentForm(signing_for=organization.name)
+        if can_sign
+        else None,
+        "upload_form": UploadSignedDocumentForm() if can_upload else None,
         "decision_form": _decision_form(
             agreement, initial={"decided_at": timezone.localdate()}
         ),
@@ -145,27 +155,8 @@ def show_agreement_view(request, agreement):
         and agreement.end_date is not None,
         "is_open": agreement.status
         in (Agreement.Status.SUBMITTED, Agreement.Status.ACTIVE),
-        "can_provide_contract": bool(contract_form.fields),
     }
     return render(request, "agreements/show_agreement.html", context)
-
-
-def _contract_form(request, agreement, **kwargs) -> SignedDocumentForm:
-    """The signed contract: members sign it online while the agreement is
-    submitted, managers upload it. Without fields when the user may neither."""
-    can_sign = selectors.contract_can_be_signed_online(request.user, agreement)
-    return SignedDocumentForm(
-        signing_for=agreement.organization.name if can_sign else None,
-        offers_upload=selectors.contract_can_be_uploaded(request.user, agreement),
-        **kwargs,
-    )
-
-
-def _mandate_form(request, agreement, form_class, **kwargs):
-    """Upload of the signed mandate; members can sign it online instead."""
-    organization = agreement.organization
-    can_sign = selectors.is_confirmed_member(request.user, organization)
-    return form_class(signing_for=organization.name if can_sign else None, **kwargs)
 
 
 def _decision_form(agreement, **kwargs) -> DecisionForm:
@@ -183,21 +174,19 @@ def _show_form_errors(request, form):
 
 @login_required
 @require_POST
-def upload_signed_document_view(request, agreement):
+def sign_contract_view(request, agreement):
+    """A member of the organization signs the contract online."""
     agreement = _agreement_for(request, agreement)
-    form = _contract_form(request, agreement, data=request.POST, files=request.FILES)
+    form = SignDocumentForm(data=request.POST, signing_for=agreement.organization.name)
     if not form.is_valid():
         _show_form_errors(request, form)
         return redirect(agreement.get_absolute_url())
     try:
-        services.upload_signed_document(request.user, agreement, form)
+        services.sign_contract(request.user, agreement, form.signature)
     except AgreementError as error:
         _refused(request, error)
     else:
-        if form.signature:
-            messages.success(request, _("The contract was signed."))
-        else:
-            messages.success(request, _("The signed contract was uploaded."))
+        messages.success(request, _("The contract was signed."))
     return redirect(agreement.get_absolute_url())
 
 
@@ -229,39 +218,20 @@ def contract_document_view(request, agreement):
 
 
 @login_required
-def mandate_document_view(request, mandate):
-    """The generated mandate with reference and bank data. Carries the IBAN."""
-    mandate = _mandate_for(request, mandate)
-    if mandate.revoked_on is not None:
-        raise Http404
-    content = documents.render_mandate(mandate)
-    return _pdf_response(content, mandate.document_filename(timezone.localdate()))
-
-
-@login_required
 def create_mandate_view(request, agreement):
+    """A member of the organization adds a mandate by signing it."""
     agreement = _agreement_for(request, agreement)
-    if not selectors.user_can_administer_agreement(request.user, agreement):
+    organization = agreement.organization
+    if not selectors.is_confirmed_member(request.user, organization):
         raise PermissionDenied
     if agreement.open_mandate is not None:
         return redirect(agreement.open_mandate.get_absolute_url())
 
-    form = _mandate_form(request, agreement, MandateForm)
+    form = MandateForm(signing_for=organization.name)
     if request.method == "POST":
-        form = _mandate_form(
-            request, agreement, MandateForm, data=request.POST, files=request.FILES
-        )
-        preview = "preview" in request.POST
+        form = MandateForm(data=request.POST, signing_for=organization.name)
         if form.is_valid():
             try:
-                if preview:
-                    # The generated mandate with the entered data; nothing is saved.
-                    user = request.user
-                    mandate = services.mandate_from_form(user, agreement, form)
-                    content = documents.render_mandate(mandate)
-                    return _pdf_response(
-                        content, mandate.document_filename(timezone.localdate())
-                    )
                 mandate = services.create_mandate(request.user, agreement, form)
             except AgreementError as error:
                 form.add_error(None, error.message)
@@ -269,7 +239,11 @@ def create_mandate_view(request, agreement):
                 messages.success(request, _("The mandate was saved."))
                 return redirect(mandate.get_absolute_url())
 
-    context = {"agreement": agreement, "form": form}
+    context = {
+        "agreement": agreement,
+        "form": form,
+        "mandate_statement": documents.mandate_statement(agreement),
+    }
     return render(request, "agreements/create_mandate.html", context)
 
 
@@ -288,13 +262,25 @@ def _mandate_for(request, mandate_uuid) -> SepaMandate:
 @login_required
 def show_mandate_view(request, mandate):
     mandate = _mandate_for(request, mandate)
-    is_manager = selectors.manager_can_manage_agreement(request.user, mandate.agreement)
+    agreement = mandate.agreement
+    is_manager = selectors.manager_can_manage_agreement(request.user, agreement)
+    awaits_document = not mandate.signed_document and mandate.revoked_on is None
+    # Members sign, managers upload: two forms that never share a page part.
+    can_sign = awaits_document and selectors.member_can_sign_mandate(
+        request.user, mandate
+    )
     context = {
         "mandate": mandate,
-        "agreement": mandate.agreement,
+        "agreement": agreement,
         "iban": mandate.iban if is_manager else mandate.masked_iban,
         "is_manager": is_manager,
-        "upload_form": _mandate_form(request, mandate.agreement, SignedDocumentForm),
+        "sign_form": SignDocumentForm(signing_for=agreement.organization.name)
+        if can_sign
+        else None,
+        "mandate_statement": documents.mandate_statement(agreement),
+        "upload_form": UploadSignedDocumentForm()
+        if is_manager and awaits_document
+        else None,
         "revoke_form": RevokeMandateForm(initial={"revoked_on": timezone.localdate()}),
     }
     return render(request, "agreements/show_mandate.html", context)
@@ -302,27 +288,21 @@ def show_mandate_view(request, mandate):
 
 @login_required
 @require_POST
-def upload_signed_mandate_view(request, mandate):
+def sign_mandate_view(request, mandate):
+    """A member of the organization signs the mandate online."""
     mandate = _mandate_for(request, mandate)
-    form = _mandate_form(
-        request,
-        mandate.agreement,
-        SignedDocumentForm,
-        data=request.POST,
-        files=request.FILES,
+    form = SignDocumentForm(
+        data=request.POST, signing_for=mandate.agreement.organization.name
     )
     if not form.is_valid():
         _show_form_errors(request, form)
         return redirect(mandate.get_absolute_url())
     try:
-        services.upload_signed_mandate(request.user, mandate, form)
+        services.sign_mandate(request.user, mandate, form.signature)
     except AgreementError as error:
         _refused(request, error)
     else:
-        if form.signature:
-            messages.success(request, _("The mandate was signed."))
-        else:
-            messages.success(request, _("The signed mandate was uploaded."))
+        messages.success(request, _("The mandate was signed."))
     return redirect(mandate.get_absolute_url())
 
 
@@ -512,6 +492,99 @@ def manager_end_agreement_view(request, agreement):
             messages.success(request, _("The agreement was ended."))
 
     return _manager_action(request, agreement, end)
+
+
+@manager_required
+@require_POST
+def manager_upload_contract_view(request, agreement):
+    """The scan of a contract that was signed by hand."""
+    agreement = _managed_agreement(request, agreement)
+    form = UploadSignedDocumentForm(data=request.POST, files=request.FILES)
+    if not form.is_valid():
+        _show_form_errors(request, form)
+        return redirect(agreement.get_absolute_url())
+    try:
+        services.upload_signed_contract(request.user, agreement, form)
+    except AgreementError as error:
+        _refused(request, error)
+    else:
+        messages.success(request, _("The signed contract was uploaded."))
+    return redirect(agreement.get_absolute_url())
+
+
+@manager_required
+def manager_create_mandate_view(request, agreement):
+    """A mandate that is signed on paper: with the scan, or the bank data
+    first, the mandate to print with its reference and the scan later."""
+    agreement = _managed_agreement(request, agreement)
+    if agreement.open_mandate is not None:
+        return redirect(agreement.open_mandate.get_absolute_url())
+
+    form = ManagerMandateForm()
+    if request.method == "POST":
+        form = ManagerMandateForm(data=request.POST, files=request.FILES)
+        if form.is_valid():
+            try:
+                if "preview" in request.POST:
+                    # The generated mandate with the entered data; nothing is saved.
+                    mandate = services.manager_mandate_from_form(
+                        request.user, agreement, form
+                    )
+                    return _mandate_pdf(mandate)
+                mandate = services.manager_create_mandate(request.user, agreement, form)
+            except AgreementError as error:
+                form.add_error(None, error.message)
+            else:
+                messages.success(request, _("The mandate was saved."))
+                return redirect(mandate.get_absolute_url())
+
+    context = {"agreement": agreement, "form": form}
+    return render(request, "agreements/manager_create_mandate.html", context)
+
+
+def _mandate_pdf(mandate) -> HttpResponse:
+    content = documents.render_mandate(mandate)
+    return _pdf_response(content, mandate.document_filename(timezone.localdate()))
+
+
+def _managed_mandate(request, mandate_uuid) -> SepaMandate:
+    mandate = get_object_or_404(
+        SepaMandate.objects.select_related(
+            "agreement__organization", "agreement__kind"
+        ),
+        uuid=mandate_uuid,
+    )
+    if not selectors.manager_can_manage_agreement(request.user, mandate.agreement):
+        raise PermissionDenied
+    return mandate
+
+
+@manager_required
+def manager_mandate_document_view(request, mandate):
+    """The generated mandate with reference and bank data, to have it signed
+    on paper. Carries the IBAN."""
+    mandate = _managed_mandate(request, mandate)
+    if mandate.revoked_on is not None:
+        raise Http404
+    return _mandate_pdf(mandate)
+
+
+@manager_required
+@require_POST
+def manager_upload_mandate_view(request, mandate):
+    """The scan of a mandate that was signed by hand."""
+    mandate = _managed_mandate(request, mandate)
+    form = UploadSignedDocumentForm(data=request.POST, files=request.FILES)
+    if not form.is_valid():
+        _show_form_errors(request, form)
+        return redirect(mandate.get_absolute_url())
+    try:
+        services.upload_signed_mandate(request.user, mandate, form)
+    except AgreementError as error:
+        _refused(request, error)
+    else:
+        messages.success(request, _("The signed mandate was uploaded."))
+    return redirect(mandate.get_absolute_url())
 
 
 @manager_required

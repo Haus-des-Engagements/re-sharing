@@ -322,7 +322,7 @@ class AgreementPageTest(TestCase):
         )
         assert (
             reverse(
-                "agreements:upload-signed-document",
+                "agreements:sign-contract",
                 kwargs={"agreement": self.agreement.uuid},
             )
             in content
@@ -347,7 +347,7 @@ class AgreementPageTest(TestCase):
 
         response = self.client.post(
             reverse(
-                "agreements:upload-signed-document",
+                "agreements:sign-contract",
                 kwargs={"agreement": self.agreement.uuid},
             ),
             signature_data(),
@@ -362,7 +362,7 @@ class AgreementPageTest(TestCase):
 
         response = self.client.post(
             reverse(
-                "agreements:upload-signed-document",
+                "agreements:sign-contract",
                 kwargs={"agreement": self.agreement.uuid},
             ),
             {"signed_on": "2027-02-01"},
@@ -386,7 +386,7 @@ class AgreementPageTest(TestCase):
         )
         assert (
             reverse(
-                "agreements:upload-signed-document",
+                "agreements:sign-contract",
                 kwargs={"agreement": self.agreement.uuid},
             )
             in content
@@ -397,7 +397,7 @@ class AgreementPageTest(TestCase):
 
         response = self.client.post(
             reverse(
-                "agreements:upload-signed-document",
+                "agreements:sign-contract",
                 kwargs={"agreement": self.agreement.uuid},
             ),
             signature_data(),
@@ -407,12 +407,12 @@ class AgreementPageTest(TestCase):
         self.agreement.refresh_from_db()
         assert self.agreement.has_complete_signed_document
 
-    def test_upload_by_pending_member_denied(self):
+    def test_signing_by_pending_member_denied(self):
         self.client.force_login(make_pending_booker(self.agreement.organization))
 
         response = self.client.post(
             reverse(
-                "agreements:upload-signed-document",
+                "agreements:sign-contract",
                 kwargs={"agreement": self.agreement.uuid},
             ),
             {"signed_on": "2027-02-01", "signed_document": pdf_file()},
@@ -420,14 +420,30 @@ class AgreementPageTest(TestCase):
 
         assert response.status_code == HTTPStatus.FORBIDDEN
 
-    def test_upload_on_closed_agreement_refused(self):
+    def test_signing_a_closed_agreement_refused(self):
         self.agreement.status = Agreement.Status.REJECTED
         self.agreement.save()
         self.client.force_login(self.admin)
 
         response = self.client.post(
             reverse(
-                "agreements:upload-signed-document",
+                "agreements:sign-contract",
+                kwargs={"agreement": self.agreement.uuid},
+            ),
+            signature_data(),
+            follow=True,
+        )
+
+        assert "closed agreement" in response.content.decode()
+
+    def test_upload_to_a_closed_agreement_refused(self):
+        self.agreement.status = Agreement.Status.REJECTED
+        self.agreement.save()
+        self.client.force_login(make_manager())
+
+        response = self.client.post(
+            reverse(
+                "agreements:manager-upload-contract",
                 kwargs={"agreement": self.agreement.uuid},
             ),
             {"signed_on": "2027-02-01", "signed_document": pdf_file()},
@@ -435,6 +451,8 @@ class AgreementPageTest(TestCase):
         )
 
         assert "closed agreement" in response.content.decode()
+        self.agreement.refresh_from_db()
+        assert not self.agreement.has_complete_signed_document
 
 
 class MandateViewsTest(TestCase):
@@ -445,29 +463,41 @@ class MandateViewsTest(TestCase):
             "agreements:create-mandate", kwargs={"agreement": self.agreement.uuid}
         )
 
-    def test_save_bank_data_without_pdf(self):
+    def test_sign_and_save_mandate(self):
         self.client.force_login(self.admin)
 
         response = self.client.post(
-            self.create_url, {"account_holder": "Example e.V.", "iban": VALID_IBAN}
+            self.create_url,
+            {"account_holder": "Example e.V.", "iban": VALID_IBAN, **signature_data()},
         )
 
         mandate = SepaMandate.objects.get(agreement=self.agreement)
         self.assertRedirects(response, mandate.get_absolute_url())
+        assert mandate.is_active
         page = self.client.get(mandate.get_absolute_url()).content.decode()
         assert mandate.reference in page
-        assert (
-            reverse("agreements:mandate-document", kwargs={"mandate": mandate.uuid})
-            in page
-        )
-        assert (
-            reverse(
-                "agreements:upload-signed-mandate", kwargs={"mandate": mandate.uuid}
-            )
-            in page
-        )
         assert VALID_IBAN not in page
         assert mandate.masked_iban in page
+
+    def test_manager_saves_bank_data_without_pdf(self):
+        self.client.force_login(make_manager())
+
+        response = self.client.post(
+            reverse(
+                "agreements:manager-create-mandate",
+                kwargs={"agreement": self.agreement.uuid},
+            ),
+            {"account_holder": "Example e.V.", "iban": VALID_IBAN},
+        )
+
+        mandate = SepaMandate.objects.get(agreement=self.agreement)
+        self.assertRedirects(response, mandate.get_absolute_url())
+        assert not mandate.is_active
+        page = self.client.get(mandate.get_absolute_url()).content.decode()
+        assert mandate.reference in page
+        for name in ["manager-mandate-document", "manager-upload-mandate"]:
+            url = reverse(f"agreements:{name}", kwargs={"mandate": mandate.uuid})
+            assert url in page
 
     def test_create_form_and_invalid_iban(self):
         self.client.force_login(self.admin)
@@ -493,16 +523,17 @@ class MandateViewsTest(TestCase):
         self.client.force_login(self.admin)
 
         response = self.client.post(
-            self.create_url, {"account_holder": "Example e.V.", "iban": VALID_IBAN}
+            self.create_url,
+            {"account_holder": "Example e.V.", "iban": VALID_IBAN, **signature_data()},
         )
 
         assert response.context["form"].non_field_errors()
 
-    def test_upload_signed_mandate(self):
+    def test_manager_uploads_signed_mandate(self):
         mandate = SepaMandateFactory(agreement=self.agreement, signed_document=None)
-        self.client.force_login(self.admin)
+        self.client.force_login(make_manager())
         url = reverse(
-            "agreements:upload-signed-mandate", kwargs={"mandate": mandate.uuid}
+            "agreements:manager-upload-mandate", kwargs={"mandate": mandate.uuid}
         )
 
         self.client.post(url, {"signed_on": "2027-02-01"})
@@ -515,17 +546,15 @@ class MandateViewsTest(TestCase):
         mandate.refresh_from_db()
         assert mandate.is_active
 
-    def test_upload_on_revoked_mandate_refused(self):
+    def test_signing_a_revoked_mandate_refused(self):
         mandate = SepaMandateFactory(
             agreement=self.agreement, signed_document=None, revoked_on=date(2027, 1, 1)
         )
         self.client.force_login(self.admin)
 
         response = self.client.post(
-            reverse(
-                "agreements:upload-signed-mandate", kwargs={"mandate": mandate.uuid}
-            ),
-            {"signed_on": "2027-02-01", "signed_document": pdf_file()},
+            reverse("agreements:sign-mandate", kwargs={"mandate": mandate.uuid}),
+            signature_data(),
             follow=True,
         )
 

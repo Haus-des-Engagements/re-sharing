@@ -6,7 +6,7 @@ Date: 2026-11-17
 
 Accepted
 
-Amended by [31. Contract text](0031-Contract-Text.md): applicants sign agreement contracts online only, on a contract generated from the kind's contract text; the upload of a contract is a manager's.
+Amended by [31. Contract text](0031-Contract-Text.md): members sign agreement contracts and SEPA mandates online only, the contract being generated from the kind's contract text; the upload of a contract or mandate is a manager's.
 
 ## Context
 

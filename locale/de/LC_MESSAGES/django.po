@@ -3523,8 +3523,8 @@ msgstr "Beantragen"
 msgid "Download"
 msgstr "Herunterladen"
 
-msgid "Not uploaded yet."
-msgstr "Noch nicht hochgeladen."
+msgid "Sign and save mandate"
+msgstr "Unterschreiben und Mandat speichern"
 
 msgid "awaiting the signed mandate"
 msgstr "wartet auf das unterschriebene Mandat"
@@ -3820,8 +3820,8 @@ msgstr "wird ausgefüllt"
 msgid "left empty"
 msgstr "bleibt leer"
 
-msgid "Download the mandate, which already contains the mandate reference and the bank details, sign it and upload the scan below."
-msgstr "Lade das Mandat herunter, das Mandatsreferenz und Bankdaten bereits enthält, unterschreibe es und lade den Scan unten hoch."
+msgid "Download the mandate, which already contains the mandate reference and the bank details, have it signed and upload the scan below."
+msgstr "Lade das Mandat herunter, das Mandatsreferenz und Bankdaten bereits enthält, lass es unterschreiben und lade den Scan unten hoch."
 
 msgid "Download the mandate"
 msgstr "Mandat herunterladen"
@@ -3835,8 +3835,8 @@ msgstr "Fülle das Formular aus und unterschreibe am Ende. Deine Unterschrift gi
 msgid "Read the contract, fill in the form and sign at the end. Your signature is made on the contract with the values you submit."
 msgstr "Lies den Vertrag, fülle das Formular aus und unterschreibe am Ende. Deine Unterschrift gilt für den Vertrag mit den Angaben, die du absendest."
 
-msgid "Enter the bank details and download the prefilled mandate. Sign it and upload it here before saving, or save first and sign later from the mandate page."
-msgstr "Gib die Bankdaten ein und lade das vorausgefüllte Mandat herunter. Unterschreibe es und lade es vor dem Speichern hier hoch, oder speichere zuerst und unterschreibe später auf der Seite des Mandats."
+msgid "For a mandate that is signed on paper. Upload the signed mandate with the bank details, or save first, download the mandate with its reference from the mandate page and upload the scan later."
+msgstr "Für ein Mandat, das auf Papier unterschrieben wird. Lade das unterschriebene Mandat mit den Bankdaten hoch, oder speichere zuerst, lade das Mandat mit seiner Referenz auf der Seite des Mandats herunter und lade den Scan später hoch."
 
 msgid "Download prefilled mandate"
 msgstr "Vorausgefülltes Mandat herunterladen"
@@ -3993,9 +3993,6 @@ msgstr "Lade entweder ein unterschriebenes PDF hoch oder unterschreibe online, n
 msgid "Clear signature"
 msgstr "Unterschrift löschen"
 
-msgid "Upload the signed PDF or sign online."
-msgstr "Lade das unterschriebene PDF hoch oder unterschreibe online."
-
 msgid "Requires a countersignature"
 msgstr "Gegenzeichnung erforderlich"
 
@@ -4026,20 +4023,14 @@ msgstr "Der Vertrag wurde unterschrieben."
 msgid "The mandate was signed."
 msgstr "Das Mandat wurde unterschrieben."
 
-msgid "You can also sign the mandate online at the end of the form."
-msgstr "Du kannst das Mandat auch online am Ende des Formulars unterschreiben."
+msgid "Enter the bank details and sign at the end. Your signature is made on the mandate above with the bank details you submit."
+msgstr "Gib die Bankdaten ein und unterschreibe am Ende. Deine Unterschrift gilt für das oben stehende Mandat mit den Bankdaten, die du absendest."
 
-msgid "Or sign it online below."
-msgstr "Oder unterschreibe es unten online."
+msgid "Add paper mandate"
+msgstr "Papiermandat eintragen"
 
-msgid "Sign or upload mandate"
-msgstr "Mandat unterschreiben oder hochladen"
-
-msgid "Sign or upload the contract"
-msgstr "Vertrag unterschreiben oder hochladen"
-
-msgid "Sign or upload"
-msgstr "Unterschreiben oder hochladen"
+msgid "For a contract that was signed on paper."
+msgstr "Für einen Vertrag, der auf Papier unterschrieben wurde."
 
 msgid "This kind of agreement is countersigned. To approve it, sign below; your signature page is added to the signed contract. A rejection needs no signature."
 msgstr "Diese Art von Vereinbarung wird gegengezeichnet. Um zuzusagen, unterschreibe unten; deine Unterschriftsseite wird an den unterschriebenen Vertrag angehängt. Eine Ablehnung braucht keine Unterschrift."
@@ -4049,9 +4040,6 @@ msgstr "Diese Art von Vereinbarung wird gegengezeichnet. Zusagen können nur Man
 
 msgid "Replace the contract"
 msgstr "Vertrag ersetzen"
-
-msgid "Signing again or uploading replaces the stored contract."
-msgstr "Eine neue Unterschrift oder ein Upload ersetzt den gespeicherten Vertrag."
 
 msgid "An upload replaces the stored contract."
 msgstr "Ein Upload ersetzt den gespeicherten Vertrag."
@@ -4225,9 +4213,6 @@ msgstr "Der Vertrag. Wird auf der Antragsseite unter dem Einleitungstext angezei
 msgid "Sign the contract to apply."
 msgstr "Unterschreibe den Vertrag, um den Antrag einzureichen."
 
-msgid "Only a manager can upload a signed contract. Please sign the contract online."
-msgstr "Einen unterschriebenen Vertrag können nur Manager*innen hochladen. Bitte unterschreibe den Vertrag online."
-
 msgid "Contract"
 msgstr "Vertrag"
 
@@ -4248,3 +4233,9 @@ msgstr "Unterschreiben"
 
 msgid "Your full name"
 msgstr "Dein vollständiger Name"
+
+msgid "Sign mandate"
+msgstr "Mandat unterschreiben"
+
+msgid "Sign the mandate to save it."
+msgstr "Unterschreibe das Mandat, um es zu speichern."

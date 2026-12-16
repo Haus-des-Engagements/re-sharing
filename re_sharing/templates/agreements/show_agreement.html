@@ -87,7 +87,7 @@
             {% if not open_mandate.is_active %}
               ({% trans "awaiting the signed mandate" %})
             {% endif %}
-          {% elif can_administer and is_open %}
+          {% elif is_member and is_open %}
             <a class="btn btn-sm btn-outline-primary"
                href="{% url 'agreements:create-mandate' agreement=agreement.uuid %}">{% trans "Add SEPA mandate" %}</a>
           {% else %}
@@ -109,7 +109,7 @@
       {% endif %}
     </tbody>
   </table>
-  {% if can_provide_contract and is_open %}
+  {% if sign_form %}
     {% if agreement.signed_document %}
       <p>
         <button type="button"
@@ -123,43 +123,18 @@
     <div id="contract-form"
          {% if agreement.signed_document %}class="collapse"{% endif %}>
       {% if agreement.signed_document %}
-        <p>
-          {% if upload_form.signature_image and upload_form.signed_document %}
-            {% trans "Signing again or uploading replaces the stored contract." %}
-          {% elif upload_form.signature_image %}
-            {% trans "Signing again replaces the stored contract." %}
-          {% else %}
-            {% trans "An upload replaces the stored contract." %}
-          {% endif %}
-        </p>
+        <p>{% trans "Signing again replaces the stored contract." %}</p>
       {% else %}
-        <h2 class="mt-5">
-          {% if upload_form.signature_image and upload_form.signed_document %}
-            {% trans "Sign or upload the contract" %}
-          {% elif upload_form.signature_image %}
-            {% trans "Sign the contract" %}
-          {% else %}
-            {% trans "Upload signed contract" %}
-          {% endif %}
-        </h2>
+        <h2 class="mt-5">{% trans "Sign the contract" %}</h2>
       {% endif %}
-      {% if upload_form.signature_image and agreement.kind.contract_text %}
+      {% if agreement.kind.contract_text %}
         <div class="card card-body mb-3" id="kind-contract">{{ agreement.kind.contract_text|safe }}</div>
       {% endif %}
       <form method="post"
-            enctype="multipart/form-data"
-            action="{% url 'agreements:upload-signed-document' agreement=agreement.uuid %}">
+            action="{% url 'agreements:sign-contract' agreement=agreement.uuid %}">
         {% csrf_token %}
-        {{ upload_form|crispy }}
-        <button type="submit" class="btn btn-primary">
-          {% if upload_form.signature_image and upload_form.signed_document %}
-            {% trans "Sign or upload" %}
-          {% elif upload_form.signature_image %}
-            {% trans "Sign" %}
-          {% else %}
-            {% trans "Upload" %}
-          {% endif %}
-        </button>
+        {{ sign_form|crispy }}
+        <button type="submit" class="btn btn-primary">{% trans "Sign" %}</button>
       </form>
     </div>
   {% endif %}
@@ -198,6 +173,11 @@
       {% if is_open %}
         <a class="btn btn-outline-primary"
            href="{% url 'agreements:manager-edit-agreement' agreement=agreement.uuid %}">{% trans "Edit" %}</a>
+      {% endif %}
+      {% if is_open and not open_mandate %}
+        <a class="btn btn-outline-primary"
+           id="add-paper-mandate"
+           href="{% url 'agreements:manager-create-mandate' agreement=agreement.uuid %}">{% trans "Add paper mandate" %}</a>
       {% endif %}
       {% if can_delete %}
         <a class="btn btn-outline-danger"
@@ -251,6 +231,23 @@
             {% endif %}
           </button>
         </div>
+      </form>
+    {% endif %}
+    {% if upload_form %}
+      <h3 class="h5 mt-4">{% trans "Upload signed contract" %}</h3>
+      <p>
+        {% trans "For a contract that was signed on paper." %}
+        {% if agreement.signed_document %}
+          {% trans "An upload replaces the stored contract." %}
+        {% endif %}
+      </p>
+      <form method="post"
+            enctype="multipart/form-data"
+            id="upload-contract-form"
+            action="{% url 'agreements:manager-upload-contract' agreement=agreement.uuid %}">
+        {% csrf_token %}
+        {{ upload_form|crispy }}
+        <button type="submit" class="btn btn-outline-primary">{% trans "Upload" %}</button>
       </form>
     {% endif %}
   {% endif %}

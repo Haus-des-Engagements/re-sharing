@@ -1,4 +1,5 @@
 from datetime import date
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -6,15 +7,20 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.test import TestCase
 from django.test import override_settings
+from django.utils import timezone
 
+from re_sharing.agreements.forms import ManagerMandateForm
 from re_sharing.agreements.forms import MandateForm
-from re_sharing.agreements.forms import SignedDocumentForm
+from re_sharing.agreements.forms import SignDocumentForm
+from re_sharing.agreements.forms import UploadSignedDocumentForm
 from re_sharing.agreements.models import Agreement
 from re_sharing.agreements.services import AgreementError
 from re_sharing.agreements.services import create_mandate
 from re_sharing.agreements.services import generate_collection_reference
 from re_sharing.agreements.services import generate_mandate_reference
+from re_sharing.agreements.services import manager_create_mandate
 from re_sharing.agreements.services import revoke_mandate
+from re_sharing.agreements.services import sign_mandate
 from re_sharing.agreements.services import upload_signed_mandate
 from re_sharing.agreements.tests.factories import VALID_IBAN
 from re_sharing.agreements.tests.factories import AgreementFactory
@@ -26,15 +32,25 @@ from re_sharing.agreements.tests.helpers import make_booker
 from re_sharing.agreements.tests.helpers import make_manager
 from re_sharing.agreements.tests.helpers import make_pending_booker
 from re_sharing.organizations.tests.factories import OrganizationGroupFactory
+from re_sharing.utils.tests.helpers import signature_data
+
+
+def _signed_mandate_form():
+    """The mandate form of a member: bank data and the signature."""
+    data = {"account_holder": "Example e.V.", "iban": VALID_IBAN, **signature_data()}
+    form = MandateForm(data=data, signing_for="Example e.V.")
+    assert form.is_valid(), form.errors
+    return form
 
 
 def _mandate_form(with_pdf=False):  # noqa: FBT002
+    """The mandate form of a manager: bank data, with or without a scan."""
     data = {"account_holder": "Example e.V.", "iban": VALID_IBAN}
     files = {}
     if with_pdf:
         data["signed_on"] = "2027-02-01"
         files["signed_document"] = pdf_file()
-    form = MandateForm(data=data, files=files)
+    form = ManagerMandateForm(data=data, files=files)
     assert form.is_valid(), form.errors
     return form
 
@@ -69,9 +85,7 @@ class ReferenceTest(TestCase):
             "re_sharing.agreements.services.generate_mandate_reference",
             side_effect=["RS-VM-001", "RS-VM-002"],
         ):
-            mandate = create_mandate(
-                make_admin(agreement.organization), agreement, _mandate_form()
-            )
+            mandate = manager_create_mandate(make_manager(), agreement, _mandate_form())
 
         mandate.refresh_from_db()
         assert mandate.reference == "RS-VM-002"
@@ -89,51 +103,91 @@ class CreateMandateTest(TestCase):
         self.agreement = AgreementFactory()
         self.admin = make_admin(self.agreement.organization)
 
-    def test_admin_saves_mandate_without_pdf(self):
-        mandate = create_mandate(self.admin, self.agreement, _mandate_form())
+    def test_admin_signs_mandate(self):
+        mandate = create_mandate(self.admin, self.agreement, _signed_mandate_form())
 
         assert mandate.reference == f"{settings.SEPA_MANDATE_REFERENCE_PREFIX}-001"
         assert mandate.iban == VALID_IBAN
+        assert mandate.is_active
+        assert mandate.signed_on == timezone.localdate()
+
+    def test_booker_signs_mandate(self):
+        booker = make_booker(self.agreement.organization)
+
+        mandate = create_mandate(booker, self.agreement, _signed_mandate_form())
+
+        assert mandate.agreement == self.agreement
+        assert mandate.is_active
+
+    def test_member_cannot_enter_a_paper_mandate(self):
+        for form in [_mandate_form(), _mandate_form(with_pdf=True)]:
+            with pytest.raises(PermissionDenied):
+                manager_create_mandate(self.admin, self.agreement, form)
+
+        assert not self.agreement.mandates_of_agreement.exists()
+
+    def test_unsigned_form_refused(self):
+        signed = _signed_mandate_form()
+        unsigned = SimpleNamespace(cleaned_data=signed.cleaned_data, signature=None)
+
+        with pytest.raises(AgreementError, match="Sign the mandate"):
+            create_mandate(self.admin, self.agreement, unsigned)
+
+        assert not self.agreement.mandates_of_agreement.exists()
+
+    def test_manager_saves_mandate_without_pdf(self):
+        mandate = manager_create_mandate(
+            make_manager(), self.agreement, _mandate_form()
+        )
+
+        assert mandate.iban == VALID_IBAN
         assert not mandate.is_active
 
-    def test_admin_saves_mandate_with_pdf(self):
-        mandate = create_mandate(
-            self.admin, self.agreement, _mandate_form(with_pdf=True)
+    def test_manager_saves_mandate_with_pdf(self):
+        mandate = manager_create_mandate(
+            make_manager(), self.agreement, _mandate_form(with_pdf=True)
         )
 
         assert mandate.is_active
         assert mandate.signed_on == date(2027, 2, 1)
 
+    def test_manager_out_of_scope_denied(self):
+        manager = make_manager(OrganizationGroupFactory())
+
+        with pytest.raises(PermissionDenied):
+            manager_create_mandate(manager, self.agreement, _mandate_form())
+
+    def test_manager_cannot_sign_for_the_organization(self):
+        with pytest.raises(PermissionDenied):
+            create_mandate(make_manager(), self.agreement, _signed_mandate_form())
+
+        assert not self.agreement.mandates_of_agreement.exists()
+
     def test_second_open_mandate_refused(self):
-        create_mandate(self.admin, self.agreement, _mandate_form())
+        create_mandate(self.admin, self.agreement, _signed_mandate_form())
 
         with pytest.raises(AgreementError, match="revoke"):
-            create_mandate(self.admin, self.agreement, _mandate_form())
-
-    def test_booker_saves_mandate(self):
-        booker = make_booker(self.agreement.organization)
-
-        mandate = create_mandate(booker, self.agreement, _mandate_form())
-
-        assert mandate.agreement == self.agreement
+            create_mandate(self.admin, self.agreement, _signed_mandate_form())
 
     def test_pending_member_denied(self):
         member = make_pending_booker(self.agreement.organization)
 
         with pytest.raises(PermissionDenied):
-            create_mandate(member, self.agreement, _mandate_form())
+            create_mandate(member, self.agreement, _signed_mandate_form())
 
     def test_manager_in_scope_allowed(self):
         manager = make_manager(self.agreement.kind.organization_group)
 
-        assert create_mandate(manager, self.agreement, _mandate_form())
+        assert manager_create_mandate(manager, self.agreement, _mandate_form())
 
     def test_ended_agreement_refused(self):
         self.agreement.status = Agreement.Status.ENDED
         self.agreement.save()
 
         with pytest.raises(AgreementError):
-            create_mandate(self.admin, self.agreement, _mandate_form())
+            create_mandate(self.admin, self.agreement, _signed_mandate_form())
+        with pytest.raises(AgreementError):
+            manager_create_mandate(make_manager(), self.agreement, _mandate_form())
 
 
 class UploadAndRevokeMandateTest(TestCase):
@@ -142,31 +196,58 @@ class UploadAndRevokeMandateTest(TestCase):
         self.admin = make_admin(self.mandate.agreement.organization)
 
     def _upload_form(self):
-        form = SignedDocumentForm(
+        form = UploadSignedDocumentForm(
             data={"signed_on": "2027-02-03"}, files={"signed_document": pdf_file()}
         )
         assert form.is_valid()
         return form
 
-    def test_upload_makes_mandate_active(self):
-        upload_signed_mandate(self.admin, self.mandate, self._upload_form())
+    def _signature(self):
+        form = SignDocumentForm(data=signature_data(), signing_for="Example e.V.")
+        assert form.is_valid(), form.errors
+        return form.signature
+
+    def test_member_signs(self):
+        sign_mandate(self.admin, self.mandate, self._signature())
+
+        self.mandate.refresh_from_db()
+        assert self.mandate.is_active
+        assert self.mandate.signed_on == timezone.localdate()
+
+    def test_upload_by_a_member_denied(self):
+        with pytest.raises(PermissionDenied):
+            upload_signed_mandate(self.admin, self.mandate, self._upload_form())
+
+        self.mandate.refresh_from_db()
+        assert not self.mandate.is_active
+
+    def test_manager_upload_makes_mandate_active(self):
+        upload_signed_mandate(make_manager(), self.mandate, self._upload_form())
 
         self.mandate.refresh_from_db()
         assert self.mandate.is_active
         assert self.mandate.signed_on == date(2027, 2, 3)
 
-    def test_upload_denied_for_foreign_user(self):
+    def test_manager_cannot_sign_for_the_organization(self):
+        with pytest.raises(PermissionDenied):
+            sign_mandate(make_manager(), self.mandate, self._signature())
+
+    def test_denied_for_foreign_users(self):
         other = make_admin(AgreementFactory().organization)
 
         with pytest.raises(PermissionDenied):
+            sign_mandate(other, self.mandate, self._signature())
+        with pytest.raises(PermissionDenied):
             upload_signed_mandate(other, self.mandate, self._upload_form())
 
-    def test_upload_on_revoked_refused(self):
+    def test_revoked_mandate_refused(self):
         self.mandate.revoked_on = date(2027, 1, 1)
         self.mandate.save()
 
         with pytest.raises(AgreementError):
-            upload_signed_mandate(self.admin, self.mandate, self._upload_form())
+            sign_mandate(self.admin, self.mandate, self._signature())
+        with pytest.raises(AgreementError):
+            upload_signed_mandate(make_manager(), self.mandate, self._upload_form())
 
     def test_manager_revokes(self):
         manager = make_manager()

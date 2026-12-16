@@ -91,16 +91,21 @@ The application form SHALL require online signing, for every kind, and SHALL NOT
 
 ### Requirement: SEPA mandate signed online
 
-The mandate form and the signed mandate form SHALL offer online signing next to the upload. Signing SHALL use the generated mandate with its reference and bank data, on behalf of the organization and with the agreement's contact person function. The result SHALL be the mandate's signed document, which makes the mandate active.
+A member of the organization SHALL add a mandate by signing it online; the mandate form SHALL require the signature for members and SHALL show the mandate's wording above the bank data. Signing SHALL use the generated mandate with its reference and bank data, on behalf of the organization and with the agreement's contact person function. The result SHALL be the mandate's signed document, which makes the mandate active. A mandate that has no signed document SHALL be signed by a member from its page.
 
 #### Scenario: Signed when saving
 
 - **WHEN** a member saves valid bank data and signs online
 - **THEN** an active mandate exists whose signed document shows the mandate reference, the creditor identifier and the full IBAN, followed by a signature page
 
+#### Scenario: Saved without signature
+
+- **WHEN** a member submits valid bank data without name and drawing
+- **THEN** the form is invalid and no mandate exists
+
 #### Scenario: Signed later
 
-- **WHEN** a member signs a mandate saved without signed PDF online from its page
+- **WHEN** a member signs a mandate without signed PDF online from its page
 - **THEN** the mandate is active with the signed PDF and today's signing date
 
 #### Scenario: Invalid IBAN
@@ -170,7 +175,7 @@ When the registration document has a current version with a file, the organizati
 
 ### Requirement: Signing by hand stays possible
 
-The mandate forms and the organization creation form SHALL keep their upload of a hand-signed PDF next to online signing. For agreement contracts the upload SHALL be a manager's: when entering an agreement and, while the agreement is submitted or active, on the agreement page, where it SHALL replace a stored document, including one signed online. Members SHALL NOT upload a contract.
+The organization creation form SHALL keep its upload of a hand-signed PDF next to online signing. For agreement contracts and SEPA mandates the upload SHALL be a manager's: when entering an agreement or adding a mandate and, while the agreement is submitted or active, on the agreement page and the mandate page, where it SHALL replace a stored document, including one signed online. Members SHALL NOT upload a contract or a mandate.
 
 #### Scenario: Manager uploads after an online signature
 
@@ -184,17 +189,22 @@ The mandate forms and the organization creation form SHALL keep their upload of 
 
 #### Scenario: Mandate signed by hand
 
-- **WHEN** a member uploads a hand-signed mandate with its signing date
+- **WHEN** a manager within scope uploads a hand-signed mandate with its signing date
 - **THEN** the mandate is active with the uploaded file
+
+#### Scenario: Member uploads a mandate
+
+- **WHEN** a member who is not a manager posts a PDF as signed mandate
+- **THEN** the upload is refused and the mandate is unchanged
 
 ### Requirement: Signed documents of decided agreements
 
-Once an agreement is no longer submitted, members of the organization SHALL NOT sign or replace its contract, also when none is stored, and SHALL NOT replace a stored signed mandate; only a manager within scope SHALL. Members SHALL still provide a signed mandate that is missing. The agreement page SHALL show a stored contract's form collapsed behind a replace action, and only to those who may replace it.
+Once an agreement is no longer submitted, members of the organization SHALL NOT sign or replace its contract, also when none is stored, and SHALL NOT replace a stored signed mandate; only a manager within scope SHALL. Members SHALL still provide a signed mandate that is missing, by signing it online. The agreement page SHALL show a stored contract's form collapsed behind a replace action, and only to those who may replace it.
 
 #### Scenario: Member replaces the contract of an active agreement
 
 - **WHEN** a member posts a signature or a PDF for an active agreement that has a signed contract
-- **THEN** it is refused with a message naming the manager, and the stored contract is unchanged
+- **THEN** it is refused, and the stored contract is unchanged
 
 #### Scenario: Member adds a missing contract to an active agreement
 
@@ -208,12 +218,12 @@ Once an agreement is no longer submitted, members of the organization SHALL NOT 
 
 #### Scenario: Member replaces the mandate of an active agreement
 
-- **WHEN** a member uploads a PDF for the signed mandate of an active agreement
-- **THEN** the upload is refused and the stored mandate is unchanged
+- **WHEN** a member posts a signature or a PDF for the signed mandate of an active agreement
+- **THEN** it is refused and the stored mandate is unchanged
 
 #### Scenario: New mandate of an active agreement
 
-- **WHEN** a member signs or uploads a mandate that was saved without signed PDF for an active agreement
+- **WHEN** a member signs a mandate that was saved without signed PDF for an active agreement
 - **THEN** the mandate is active
 
 #### Scenario: Replace action on the agreement page

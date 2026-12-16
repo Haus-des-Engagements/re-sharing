@@ -55,16 +55,17 @@ def contract_document_available(agreement: Agreement) -> bool:
     )
 
 
-def user_can_provide_signed_document(user, agreement: Agreement, stored) -> bool:
-    """Whether the user may set the signed mandate, of which ``stored`` is
-    the current file. Managers in scope always may.
-    Confirmed members may until the agreement is decided; afterwards they
-    can only add a document that is missing, not replace one."""
-    if manager_can_manage_agreement(user, agreement):
-        return True
+def member_can_sign_mandate(user, mandate) -> bool:
+    """A confirmed member of the organization signs a mandate that is not
+    revoked: any time while it has no signed document, and again until the
+    agreement is decided. Afterwards only a manager replaces it."""
+    agreement = mandate.agreement
+    if mandate.revoked_on is not None:
+        return False
     if not is_confirmed_member(user, agreement.organization):
         return False
-    return agreement.status == Agreement.Status.SUBMITTED or not stored
+    submitted = agreement.status == Agreement.Status.SUBMITTED
+    return submitted or not mandate.signed_document
 
 
 def contract_can_be_signed_online(user, agreement: Agreement) -> bool:

@@ -236,11 +236,11 @@ class MandateDownloadViewTest(TestCase):
         self.mandate = SepaMandateFactory(signed_document=None, signed_on=None)
         self.organization = self.mandate.agreement.organization
         self.url = reverse(
-            "agreements:mandate-document", kwargs={"mandate": self.mandate.uuid}
+            "agreements:manager-mandate-document", kwargs={"mandate": self.mandate.uuid}
         )
 
-    def test_admin_downloads(self):
-        self.client.force_login(make_admin(self.organization))
+    def test_manager_downloads(self):
+        self.client.force_login(make_manager())
 
         response = self.client.get(self.url)
 
@@ -248,20 +248,20 @@ class MandateDownloadViewTest(TestCase):
         assert response["Cache-Control"] == "no-store"
         assert self.mandate.reference in response["Content-Disposition"]
 
-    def test_booker_downloads(self):
-        self.client.force_login(make_booker(self.organization))
+    def test_members_denied(self):
+        for member in [
+            make_admin(self.organization),
+            make_booker(self.organization),
+            make_pending_booker(self.organization),
+        ]:
+            self.client.force_login(member)
 
-        assert self.client.get(self.url).status_code == HTTPStatus.OK
-
-    def test_pending_member_denied(self):
-        self.client.force_login(make_pending_booker(self.organization))
-
-        assert self.client.get(self.url).status_code == HTTPStatus.FORBIDDEN
+            assert self.client.get(self.url).status_code == HTTPStatus.FORBIDDEN
 
     def test_revoked_not_found(self):
         self.mandate.revoked_on = date(2027, 1, 1)
         self.mandate.save()
-        self.client.force_login(make_admin(self.organization))
+        self.client.force_login(make_manager())
 
         assert self.client.get(self.url).status_code == HTTPStatus.NOT_FOUND
 
@@ -269,9 +269,10 @@ class MandateDownloadViewTest(TestCase):
 class MandatePreviewTest(TestCase):
     def setUp(self):
         self.agreement = AgreementFactory()
-        self.client.force_login(make_admin(self.agreement.organization))
+        self.client.force_login(make_manager())
         self.url = reverse(
-            "agreements:create-mandate", kwargs={"agreement": self.agreement.uuid}
+            "agreements:manager-create-mandate",
+            kwargs={"agreement": self.agreement.uuid},
         )
         self.data = {
             "account_holder": "Holder e.V.",
@@ -369,9 +370,9 @@ class MandateFileNameTest(TestCase):
     def test_generated_mandate_named_with_download_date(self):
         self.mandate.agreement.organization.name = "Verein für Alle e.V."
         self.mandate.agreement.organization.save()
-        self.client.force_login(make_admin(self.mandate.agreement.organization))
+        self.client.force_login(make_manager())
         url = reverse(
-            "agreements:mandate-document", kwargs={"mandate": self.mandate.uuid}
+            "agreements:manager-mandate-document", kwargs={"mandate": self.mandate.uuid}
         )
 
         today = date(2026, 10, 28)

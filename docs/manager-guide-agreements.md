@@ -7,8 +7,8 @@ Mitgliedschaften (und später Coworking) laufen jetzt komplett über re-sharing:
 | Bisher | Jetzt |
 |---|---|
 | Beitrittsformular als PDF von der Website, von Hand ausgefüllt | Die Organisation liest den Vertrag auf der Antragsseite, füllt das Formular aus und unterschreibt dort **online** |
-| Lastschriftmandat als Teil des Papierformulars | Eigenes Mandat, vorausgefüllt mit Bankdaten und Mandatsreferenz |
-| Ausdrucken, unterschreiben, einscannen | Der Vertrag wird **online unterschrieben**; beim Mandat bleibt der Upload daneben möglich |
+| Lastschriftmandat als Teil des Papierformulars | Eigenes Mandat mit Bankdaten und Mandatsreferenz, das die Organisation online unterschreibt |
+| Ausdrucken, unterschreiben, einscannen | Vertrag und Mandat werden **online unterschrieben**; einen Scan hochladen kannst nur noch du |
 | Mitgliedergruppe von Hand zuweisen | Passiert automatisch bei der Zusage |
 | Lastschriften von Hand zusammenstellen | re-sharing erstellt die Einzüge und die SEPA-Datei für die Bank |
 | Rücklastschriften selbst finden | re-sharing erkennt sie nachts und zeigt sie dir an |
@@ -16,7 +16,7 @@ Mitgliedschaften (und später Coworking) laufen jetzt komplett über re-sharing:
 ## 1. Vom Antrag zur Zusage
 
 1. **Die Organisation beantragt.** Nur bestätigte Organisationen können beantragen, und nur ihre Admins. Die Antragsseite zeigt den Vertragstext. Sie geben Beginn, Betrag und ihre Funktion ein und unterschreiben am Ende des Formulars online (Name eintippen, Unterschrift zeichnen). Ohne Unterschrift lässt sich der Antrag nicht absenden; einen Vertrag hochladen können Organisationen nicht mehr.
-2. **Mandat.** Danach geben sie ihre Bankdaten ein und unterschreiben das vorausgefüllte Mandat, ebenfalls online oder per Upload.
+2. **Mandat.** Danach geben sie ihre Bankdaten ein und unterschreiben das Mandat, ebenfalls online. Die Seite zeigt den Wortlaut des Mandats (Zahlungsempfänger, Gläubiger-ID, Ermächtigung); ohne Unterschrift lässt sich das Mandat nicht speichern.
 3. **Du bekommst eine E-Mail** über den neuen Antrag. Die Vereinbarung steht unter **Vereinbarungen verwalten** mit Status *Eingereicht*. Die Liste zeigt zu jeder Vereinbarung die Mandatsreferenz, solange das Mandat nicht widerrufen ist, und lässt sich nach *mit* und *ohne SEPA-Lastschriftmandat* filtern.
 4. **Du prüfst** den unterschriebenen Vertrag und das unterschriebene Mandat (Betrag, Unterschrift, Mandatsreferenz).
 5. **Zusagen** mit dem Datum der Vorstandsentscheidung. Das geht erst, wenn Vertrag *und* Mandat unterschrieben vorliegen. Bei der Zusage:
@@ -29,7 +29,15 @@ Mitgliedschaften (und später Coworking) laufen jetzt komplett über re-sharing:
 
 Ein online unterschriebener Vertrag ist ein normales PDF, das re-sharing beim Unterschreiben erzeugt: oben die Art der Vereinbarung und ihre Daten (Organisation, Vertretung, Betrag, Beginn, die Antworten auf die Zusatzfelder), darunter der Vertragstext, am Ende eine **Unterschriftsseite** mit der gezeichneten Unterschrift, dem Namen, der Funktion, der Organisation, Datum und Uhrzeit und dem Benutzerkonto. Beim Mandat ist es das erzeugte Mandat mit derselben Unterschriftsseite; die Unterschriftszeilen im Mandat selbst bleiben leer.
 
-Online unterschreiben können nur Mitglieder der Organisation. Du als Manager*in kannst für eine Organisation weiterhin nur einen Scan hochladen – und beim Vertrag nur du: Organisationen unterschreiben ihn online. Solange die Vereinbarung *Eingereicht* ist, kann die Organisation den Vertrag neu unterschreiben (Schaltfläche **Vertrag ersetzen**). **Nach der Zusage kann nur noch ein*e Manager*in** den gespeicherten Vertrag oder das unterschriebene Mandat ersetzen und einen fehlenden Vertrag nachtragen. Ein fehlendes Mandat kann die Organisation weiterhin selbst nachreichen, z. B. nach einem Widerruf.
+Online unterschreiben können nur Mitglieder der Organisation. Du als Manager*in kannst für eine Organisation weiterhin nur einen Scan hochladen – und nur du: Organisationen unterschreiben Vertrag und Mandat online. Solange die Vereinbarung *Eingereicht* ist, kann die Organisation den Vertrag neu unterschreiben (Schaltfläche **Vertrag ersetzen**). **Nach der Zusage kann nur noch ein*e Manager*in** den gespeicherten Vertrag oder das unterschriebene Mandat ersetzen und einen fehlenden Vertrag nachtragen. Ein fehlendes Mandat kann die Organisation weiterhin selbst nachreichen, z. B. nach einem Widerruf, indem sie es online unterschreibt.
+
+**Was Organisationen tun und was du tust, ist getrennt.** Organisationen unterschreiben auf ihren eigenen Formularen; alles, was mit Papier zu tun hat, findest du auf der Seite der Vereinbarung bzw. des Mandats unter **Verwalten**:
+
+- **Papiermandat eintragen** (Seite der Vereinbarung): Bankdaten speichern und den Scan gleich mitgeben – oder erst speichern, auf der Seite des Mandats das Mandat mit der Mandatsreferenz herunterladen, unterschreiben lassen und den Scan dort hochladen.
+- **Unterschriebenen Vertrag hochladen** (Seite der Vereinbarung): für einen Vertrag, der auf Papier unterschrieben wurde. Ein Upload ersetzt einen gespeicherten Vertrag.
+- **Unterschriebenes Mandat hochladen** und **Mandat herunterladen** (Seite des Mandats, solange das unterschriebene Mandat fehlt).
+
+Bist du zugleich Mitglied der Organisation, siehst du beides: oben das Formular zum Unterschreiben, unter **Verwalten** den Upload. Ein Formular, das beides mischt, gibt es nicht.
 
 ### Vertragstext
 
@@ -53,7 +61,7 @@ Weitere Möglichkeiten in der Vereinbarung:
 - **Bearbeiten:** Betrag, Beginn, Ende, Notizen. Bereits angelegte Einzüge behalten ihren Betrag, der neue gilt ab dem nächsten.
 - **Vereinbarung beenden:** heute oder zu einem späteren Datum. Mit einem späteren Datum bleibt die Mitgliedschaft bis dahin aktiv (*Ende geplant*); danach endet sie automatisch und die Gruppe wird entfernt.
 - **Löschen** geht nur bei eingereichten Vereinbarungen ohne Einzüge, z. B. bei einem Versehen. Alles andere wird abgelehnt oder beendet.
-- **Mandat widerrufen**, wenn eine Organisation ihr Mandat zurückzieht. Ohne aktives Mandat wird nichts mehr eingezogen, bis ein neues hochgeladen ist.
+- **Mandat widerrufen**, wenn eine Organisation ihr Mandat zurückzieht. Ohne aktives Mandat wird nichts mehr eingezogen, bis ein neues unterschrieben vorliegt.
 - **Vereinbarung als Manager*in anlegen** (auf der Seite der Organisation), z. B. für einen Antrag auf Papier.
 
 ## 2. Wie die SEPA-Einzüge ablaufen
@@ -85,7 +93,7 @@ Unter **Einzüge** steht oben alles, was **Aufmerksamkeit braucht**:
   - **Rechnung für die Rücklastschrift erstellen:** Betrag plus Rücklastschriftgebühr. Die Organisation bekommt die Rechnung per E-Mail; sobald sie bezahlt ist, steht der Einzug automatisch auf *Bezahlt*.
   - oder ihn **von Hand abschließen** (bezahlt oder storniert, mit Notiz), z. B. wenn die Organisation überwiesen hat.
 - **Nicht zugeordnete Rücklastschriften:** Rückbuchungen, die re-sharing keinem Einzug zuordnen konnte. Bitte von Hand prüfen.
-- **Einzüge ohne aktives Mandat:** Diese kommen in keinen Lauf, bis die Organisation ein neues Mandat unterschrieben hochgeladen hat – dann nimmt der nächste Lauf sie mit dem neuen Mandat mit. Kommt keins, schließe den Einzug von Hand ab (z. B. nach Überweisung).
+- **Einzüge ohne aktives Mandat:** Diese kommen in keinen Lauf, bis die Organisation ein neues Mandat unterschrieben hat – dann nimmt der nächste Lauf sie mit dem neuen Mandat mit. Kommt keins, schließe den Einzug von Hand ab (z. B. nach Überweisung).
 - **Läufe, die nicht als hochgeladen markiert sind.**
 
 Kautionen (z. B. Coworking) werden einmalig mit eingezogen. Rückzahlungen machst du wie bisher selbst und schließt sie hier von Hand ab.
@@ -154,6 +162,6 @@ Einzelne Mitgliedschaften kannst du auch ohne Tabelle eintragen: im Admin unter 
 
 - Für das laufende Jahr wird **nichts** eingezogen, wenn der Termin im März schon vorbei ist – der Beitrag ist ja schon bezahlt.
 - Den Beitrag fürs **nächste Jahr** legt re-sharing rund 45 Tage vor dem Termin im März an, die Organisation bekommt 14 Tage vorher die Vorabankündigung, und du erstellst dann wie oben beschrieben den Einzugslauf.
-- **Mitglieder ohne Mandat:** Vereinbarung trotzdem importieren und sie bitten, über re-sharing ein Mandat einzureichen (sie bekommen dann automatisch eine neue Referenz). Sobald es unterschrieben hochgeladen ist, wird auch ein schon angelegter Beitrag damit eingezogen.
+- **Mitglieder ohne Mandat:** Vereinbarung trotzdem importieren und sie bitten, über re-sharing ein Mandat einzureichen (sie bekommen dann automatisch eine neue Referenz). Sobald es unterschrieben ist, wird auch ein schon angelegter Beitrag damit eingezogen.
 
 Bei Fragen oder wenn etwas nicht passt, melde dich beim Technik-Team.

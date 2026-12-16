@@ -472,6 +472,36 @@ class _Page:
         )
 
 
+def _mandate_paragraphs(creditor: str) -> tuple[str, str]:
+    """The authorization and the refund notice of a recurring core direct
+    debit mandate."""
+    return (
+        f"Ich ermächtige / Wir ermächtigen {creditor}, Zahlungen aus der oben "
+        "genannten Vereinbarung von meinem / unserem Konto mittels Lastschrift "
+        "einzuziehen. Zugleich weise ich mein / weisen wir unser Kreditinstitut "
+        f"an, die von {creditor} auf mein / unser Konto gezogenen Lastschriften "
+        "einzulösen. Über Betrag und Termin der Einzüge informieren wir vorab "
+        "per E-Mail.",
+        "Hinweis: Ich kann / Wir können innerhalb von acht Wochen, beginnend mit "
+        "dem Belastungsdatum, die Erstattung des belasteten Betrages verlangen. "
+        "Es gelten dabei die mit meinem / unserem Kreditinstitut vereinbarten "
+        "Bedingungen.",
+    )
+
+
+def mandate_statement(agreement) -> list[str]:
+    """What a mandate of the agreement says apart from the debtor's data and
+    the reference. Shown where a mandate is signed online, so that the
+    signer has its content in front of them."""
+    creditor = settings.SEPA_CREDITOR_NAME
+    return [
+        f"Zahlungsempfänger: {creditor}, {settings.SEPA_CREDITOR_ADDRESS}",
+        f"Gläubiger-Identifikationsnummer: {settings.SEPA_CREDITOR_ID}",
+        f"Vereinbarung: {agreement.kind.name}",
+        *_mandate_paragraphs(creditor),
+    ]
+
+
 def render_mandate(mandate) -> bytes:
     """One page: creditor, reference, standard wording and debtor data."""
     agreement = mandate.agreement
@@ -491,21 +521,9 @@ def render_mandate(mandate) -> bytes:
     page.text(f"Mandatsreferenz: {mandate.reference}", bold=True, gap=0)
     page.text(f"Vereinbarung: {agreement.kind.name}", gap=12)
 
-    page.text(
-        f"Ich ermächtige / Wir ermächtigen {creditor}, Zahlungen aus der oben "
-        "genannten Vereinbarung von meinem / unserem Konto mittels Lastschrift "
-        "einzuziehen. Zugleich weise ich mein / weisen wir unser Kreditinstitut "
-        f"an, die von {creditor} auf mein / unser Konto gezogenen Lastschriften "
-        "einzulösen. Über Betrag und Termin der Einzüge informieren wir vorab "
-        "per E-Mail."
-    )
-    page.text(
-        "Hinweis: Ich kann / Wir können innerhalb von acht Wochen, beginnend mit "
-        "dem Belastungsdatum, die Erstattung des belasteten Betrages verlangen. "
-        "Es gelten dabei die mit meinem / unserem Kreditinstitut vereinbarten "
-        "Bedingungen.",
-        gap=12,
-    )
+    authorization, refund_notice = _mandate_paragraphs(creditor)
+    page.text(authorization)
+    page.text(refund_notice, gap=12)
 
     page.text("Zahlungspflichtige/r", size=9, bold=True, gap=0)
     page.row("Organisation", organization.name)

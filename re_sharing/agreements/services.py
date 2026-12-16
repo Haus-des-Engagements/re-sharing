@@ -27,13 +27,11 @@ from .models import Agreement
 from .models import Collection
 from .models import SepaMandate
 from .selectors import contract_can_be_signed_online
-from .selectors import contract_can_be_uploaded
 from .selectors import is_confirmed_member
 from .selectors import manager_can_manage_agreement
 from .selectors import manager_can_manage_kind
+from .selectors import member_can_sign_mandate
 from .selectors import signatory_title
-from .selectors import user_can_administer_agreement
-from .selectors import user_can_provide_signed_document
 
 MANDATE_SAVE_ATTEMPTS = 3
 
@@ -77,11 +75,9 @@ def generate_collection_reference(collection: Collection) -> str:
 # =============================================================================
 
 
-def mandate_from_form(user, agreement: Agreement, form) -> SepaMandate:
-    """The unsaved mandate a valid mandate form describes, with the reference
-    saving assigns. Used for saving and for the mandate preview."""
-    if not user_can_administer_agreement(user, agreement):
-        raise PermissionDenied
+def _new_mandate(agreement: Agreement, form) -> SepaMandate:
+    """The unsaved mandate with the bank data of a valid form and the
+    reference saving assigns."""
     if agreement.status not in (Agreement.Status.SUBMITTED, Agreement.Status.ACTIVE):
         msg = _("Mandates can only be added to submitted or active agreements.")
         raise AgreementError(msg)
@@ -100,8 +96,6 @@ def mandate_from_form(user, agreement: Agreement, form) -> SepaMandate:
         iban=data["iban"],
         bic=data.get("bic", ""),
         bank_name=data.get("bank_name", ""),
-        signed_document=data.get("signed_document") or None,
-        signed_on=data.get("signed_on"),
     )
 
 
@@ -123,16 +117,13 @@ def _sign_mandate(user, mandate: SepaMandate, signature: Signature) -> None:
     mandate.signed_document = ContentFile(content, name="mandate.pdf")
 
 
-def create_mandate(user, agreement: Agreement, form) -> SepaMandate:
-    """Save bank data: with an uploaded signed mandate, signed online, or
-    without a signed mandate yet."""
-    mandate = mandate_from_form(user, agreement, form)
-    signature = form.signature
+def _save_new_mandate(user, mandate: SepaMandate, signature=None) -> SepaMandate:
+    """Save with the next free reference, also when another mandate took the
+    number in the meantime."""
     for _attempt in range(MANDATE_SAVE_ATTEMPTS - 1):
         try:
             return _save_mandate(user, mandate, signature)
         except IntegrityError:
-            # Another mandate took the number in the meantime.
             mandate.reference = generate_mandate_reference()
     return _save_mandate(user, mandate, signature)
 
@@ -146,15 +137,25 @@ def _save_mandate(user, mandate: SepaMandate, signature=None) -> SepaMandate:
     return mandate
 
 
-def upload_signed_mandate(user, mandate: SepaMandate, form) -> SepaMandate:
-    if not user_can_administer_agreement(user, mandate.agreement):
+def create_mandate(user, agreement: Agreement, form) -> SepaMandate:
+    """A member of the organization adds a mandate by signing it online."""
+    if not is_confirmed_member(user, agreement.organization):
+        raise PermissionDenied
+    if not form.signature:
+        msg = _("Sign the mandate to save it.")
+        raise AgreementError(msg)
+    return _save_new_mandate(user, _new_mandate(agreement, form), form.signature)
+
+
+def sign_mandate(user, mandate: SepaMandate, signature: Signature) -> SepaMandate:
+    """A member of the organization signs a mandate online: one that has no
+    signed document yet, or again while the agreement is submitted."""
+    if not is_confirmed_member(user, mandate.agreement.organization):
         raise PermissionDenied
     if mandate.revoked_on is not None:
         msg = _("A revoked mandate cannot be changed.")
         raise AgreementError(msg)
-    if not user_can_provide_signed_document(
-        user, mandate.agreement, mandate.signed_document
-    ):
+    if not member_can_sign_mandate(user, mandate):
         msg = _(
             "The signed mandate of a decided agreement can only be replaced by a "
             "manager."
@@ -162,11 +163,39 @@ def upload_signed_mandate(user, mandate: SepaMandate, form) -> SepaMandate:
         raise AgreementError(msg)
 
     with set_actor(user):
-        if form.signature:
-            _sign_mandate(user, mandate, form.signature)
-        else:
-            mandate.signed_document = form.cleaned_data["signed_document"]
-            mandate.signed_on = form.cleaned_data["signed_on"]
+        _sign_mandate(user, mandate, signature)
+        mandate.save()
+    return mandate
+
+
+def manager_mandate_from_form(user, agreement: Agreement, form) -> SepaMandate:
+    """The unsaved mandate a manager's form describes, with the scan if it
+    has one. Used for saving and for the prefilled mandate to print."""
+    if not manager_can_manage_agreement(user, agreement):
+        raise PermissionDenied
+    mandate = _new_mandate(agreement, form)
+    mandate.signed_document = form.cleaned_data.get("signed_document") or None
+    mandate.signed_on = form.cleaned_data.get("signed_on")
+    return mandate
+
+
+def manager_create_mandate(user, agreement: Agreement, form) -> SepaMandate:
+    """A manager enters a mandate that is signed on paper: with the scan, or
+    with the bank data first and the scan later."""
+    return _save_new_mandate(user, manager_mandate_from_form(user, agreement, form))
+
+
+def upload_signed_mandate(user, mandate: SepaMandate, form) -> SepaMandate:
+    """A manager uploads the scan of a mandate that was signed by hand."""
+    if not manager_can_manage_agreement(user, mandate.agreement):
+        raise PermissionDenied
+    if mandate.revoked_on is not None:
+        msg = _("A revoked mandate cannot be changed.")
+        raise AgreementError(msg)
+
+    with set_actor(user):
+        mandate.signed_document = form.cleaned_data["signed_document"]
+        mandate.signed_on = form.cleaned_data["signed_on"]
         mandate.save()
     return mandate
 
@@ -266,33 +295,37 @@ def create_agreement(user, organization, kind, form) -> Agreement:
     return agreement
 
 
-def upload_signed_document(user, agreement: Agreement, form) -> Agreement:
-    """Set the agreement's signed contract: a member of the organization
-    signs online while the agreement is submitted, a manager uploads a PDF
-    that was signed by hand."""
-    if not user_can_administer_agreement(user, agreement):
-        raise PermissionDenied
+def _refuse_closed_contract(agreement: Agreement) -> None:
     if agreement.status not in (Agreement.Status.SUBMITTED, Agreement.Status.ACTIVE):
         msg = _("The contract of a closed agreement cannot be changed.")
         raise AgreementError(msg)
-    if not form.signature and not contract_can_be_uploaded(user, agreement):
-        if agreement.status == Agreement.Status.SUBMITTED:
-            msg = _(
-                "Only a manager can upload a signed contract. Please sign the "
-                "contract online."
-            )
-        else:
-            msg = _(
-                "The contract of an active agreement can only be changed by a manager."
-            )
+
+
+def sign_contract(user, agreement: Agreement, signature: Signature) -> Agreement:
+    """A member of the organization signs the contract online, also again,
+    while the agreement is submitted."""
+    if not is_confirmed_member(user, agreement.organization):
+        raise PermissionDenied
+    _refuse_closed_contract(agreement)
+    if agreement.status != Agreement.Status.SUBMITTED:
+        msg = _("The contract of an active agreement can only be changed by a manager.")
         raise AgreementError(msg)
 
     with set_actor(user):
-        if form.signature:
-            _sign_contract(user, agreement, form.signature)
-        else:
-            agreement.signed_document = form.cleaned_data["signed_document"]
-            agreement.signed_on = form.cleaned_data["signed_on"]
+        _sign_contract(user, agreement, signature)
+        agreement.save()
+    return agreement
+
+
+def upload_signed_contract(user, agreement: Agreement, form) -> Agreement:
+    """A manager uploads the scan of a contract that was signed by hand."""
+    if not manager_can_manage_agreement(user, agreement):
+        raise PermissionDenied
+    _refuse_closed_contract(agreement)
+
+    with set_actor(user):
+        agreement.signed_document = form.cleaned_data["signed_document"]
+        agreement.signed_on = form.cleaned_data["signed_on"]
         agreement.save()
     return agreement
 

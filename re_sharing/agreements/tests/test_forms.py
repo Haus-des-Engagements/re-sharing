@@ -293,7 +293,7 @@ class ManagerAgreementFormTest(TestCase):
         assert "signature_name" not in form.fields
         assert "signature_image" not in form.fields
         assert form.is_valid(), form.errors
-        assert form.signature is None
+        assert not hasattr(form, "signature")
 
     def test_status_limited_to_submitted_and_active(self):
         form = ManagerAgreementForm(

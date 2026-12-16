@@ -15,11 +15,7 @@ urlpatterns = [
         name="apply",
     ),
     path("<uuid:agreement>/", views.show_agreement_view, name="show-agreement"),
-    path(
-        "<uuid:agreement>/signed-document/",
-        views.upload_signed_document_view,
-        name="upload-signed-document",
-    ),
+    path("<uuid:agreement>/sign/", views.sign_contract_view, name="sign-contract"),
     path(
         "<uuid:agreement>/contract.pdf",
         views.contract_document_view,
@@ -31,16 +27,7 @@ urlpatterns = [
         name="create-mandate",
     ),
     path("mandates/<uuid:mandate>/", views.show_mandate_view, name="show-mandate"),
-    path(
-        "mandates/<uuid:mandate>/mandate.pdf",
-        views.mandate_document_view,
-        name="mandate-document",
-    ),
-    path(
-        "mandates/<uuid:mandate>/signed-document/",
-        views.upload_signed_mandate_view,
-        name="upload-signed-mandate",
-    ),
+    path("mandates/<uuid:mandate>/sign/", views.sign_mandate_view, name="sign-mandate"),
     # Managers
     path(
         "manage/",
@@ -79,6 +66,26 @@ urlpatterns = [
         "manage/<uuid:agreement>/end/",
         views.manager_end_agreement_view,
         name="manager-end-agreement",
+    ),
+    path(
+        "manage/<uuid:agreement>/contract/",
+        views.manager_upload_contract_view,
+        name="manager-upload-contract",
+    ),
+    path(
+        "manage/<uuid:agreement>/mandate/new/",
+        views.manager_create_mandate_view,
+        name="manager-create-mandate",
+    ),
+    path(
+        "manage/mandates/<uuid:mandate>/mandate.pdf",
+        views.manager_mandate_document_view,
+        name="manager-mandate-document",
+    ),
+    path(
+        "manage/mandates/<uuid:mandate>/upload/",
+        views.manager_upload_mandate_view,
+        name="manager-upload-mandate",
     ),
     path(
         "manage/mandates/<uuid:mandate>/revoke/",

@@ -20,66 +20,51 @@ DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 SMALLEST_AMOUNT = Decimal("0.01")
 
 
-class SignedDocumentFields(SignatureFields):
-    """A signed PDF and its signing date, given together or not at all.
-
-    Created with ``signing_for``, the form also takes a signature drawn
-    online instead of the PDF; the signing date is then the day of signing.
-    Created with ``offers_upload=False``, it has no upload: where a document
-    is required, the signature then is.
-    """
+class SignedUploadFields(forms.Form):
+    """A PDF that was signed by hand and its signing date, given together or
+    not at all. For managers, who record what was signed on paper."""
 
     document_required = False
-    upload_field = "signed_document"
 
     signed_document = forms.FileField(
         label=_("Signed PDF"), required=False, validators=[validate_is_pdf]
     )
     signed_on = forms.DateField(label=_("Signed on"), widget=DATE_INPUT, required=False)
 
-    def __init__(self, *args, offers_upload=True, **kwargs):
-        signature_required = self.document_required and not offers_upload
-        super().__init__(*args, signature_required=signature_required, **kwargs)
-        if not offers_upload:
-            del self.fields["signed_document"]
-            del self.fields["signed_on"]
-
     def clean(self):
         cleaned = super().clean()
-        if "signed_document" not in self.fields:
-            return cleaned
         document = cleaned.get("signed_document")
         signed_on = cleaned.get("signed_on")
-        signing = bool(cleaned.get("signature_name") or cleaned.get("signature_image"))
         if document and not signed_on:
             self.add_error("signed_on", _("Enter the date of the signature."))
-        if not document and not signing and (signed_on or self.document_required):
-            if "signature_image" in self.fields:
-                message = _("Upload the signed PDF or sign online.")
-            else:
-                message = _("Upload the signed PDF.")
-            self.add_error("signed_document", message)
+        if not document and (signed_on or self.document_required):
+            self.add_error("signed_document", _("Upload the signed PDF."))
         return cleaned
 
 
-class SignedDocumentForm(SignedDocumentFields):
+class UploadSignedDocumentForm(SignedUploadFields):
+    """A manager uploads the scan of a signed contract or mandate."""
+
     document_required = True
 
 
-class MandateForm(SignedDocumentFields):
+class SignDocumentForm(SignatureFields):
+    """A member signs a contract or a mandate online for ``signing_for``,
+    their organization."""
+
+    def __init__(self, *args, signing_for, **kwargs):
+        super().__init__(
+            *args, signing_for=signing_for, signature_required=True, **kwargs
+        )
+
+
+class MandateDataForm(forms.Form):
+    """The bank data of a mandate."""
+
     account_holder = forms.CharField(label=_("Account holder"), max_length=70)
     iban = forms.CharField(label=_("IBAN"), max_length=42)
     bic = forms.CharField(label=_("BIC"), max_length=11, required=False)
     bank_name = forms.CharField(label=_("Bank"), max_length=100, required=False)
-
-    field_order = [
-        "account_holder",
-        "iban",
-        "bic",
-        "bank_name",
-        "signed_document",
-        "signed_on",
-    ]
 
     def clean_iban(self):
         iban = normalize_iban(self.cleaned_data["iban"])
@@ -91,6 +76,21 @@ class MandateForm(SignedDocumentFields):
         if bic and not BIC_PATTERN.match(bic):
             raise forms.ValidationError(_("This is not a valid BIC."))
         return bic
+
+
+class MandateForm(SignatureFields, MandateDataForm):
+    """A member adds a mandate by signing it for ``signing_for``, their
+    organization. The signature ends the form and is required."""
+
+    def __init__(self, *args, signing_for, **kwargs):
+        super().__init__(
+            *args, signing_for=signing_for, signature_required=True, **kwargs
+        )
+
+
+class ManagerMandateForm(SignedUploadFields, MandateDataForm):
+    """A manager enters a mandate that is signed on paper, with the scan or
+    before it exists."""
 
 
 class RevokeMandateForm(forms.Form):
@@ -203,7 +203,7 @@ class ApplicationForm(SignatureFields, AgreementDataForm):
         )
 
 
-class ManagerAgreementForm(SignedDocumentFields, AgreementDataForm):
+class ManagerAgreementForm(SignedUploadFields, AgreementDataForm):
     """A manager enters an agreement: a paper application or an existing one,
     with the PDF that was signed by hand. Signing online is the applicant's."""
 
@@ -238,8 +238,8 @@ class ManagerAgreementForm(SignedDocumentFields, AgreementDataForm):
     leading_fields = ("organization", "status", "decided_at")
     trailing_fields = ("signed_document", "signed_on", "notes")
 
-    def __init__(self, *args, kind, **kwargs):
-        super().__init__(*args, kind=kind, signing_for=None, **kwargs)
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
         field = self.fields["contact_person_function"]
         field.label = _("Function of the contact person")
         field.required = False
