@@ -20,6 +20,9 @@ from re_sharing.lending import selectors
 from re_sharing.lending import services
 from re_sharing.lending.forms import ItemForm
 from re_sharing.lending.forms import ItemImageForm
+from re_sharing.lending.forms import LoanCommentForm
+from re_sharing.lending.forms import LoanLineAmountForm
+from re_sharing.lending.forms import LoanLineForm
 from re_sharing.lending.models import Item
 from re_sharing.lending.models import ItemImage
 from re_sharing.lending.models import Loan
@@ -82,8 +85,18 @@ def manager_show_loan_view(request: HttpRequest, slug: str) -> HttpResponse:
     return render(
         request,
         "lending/manager-show-loan.html",
-        {"loan": loan, "lines": loan.loanlines_of_loan.all()},
+        {
+            "loan": loan,
+            "lines": loan.loanlines_of_loan.all(),
+            "line_form": None if _is_cancelled(loan) else LoanLineForm(),
+            "comments": selectors.get_loan_comments(loan),
+            "comment_form": LoanCommentForm(),
+        },
     )
+
+
+def _is_cancelled(loan: Loan) -> bool:
+    return loan.status == Loan.Status.CANCELLED
 
 
 def _act_on_loan(request: HttpRequest, slug: str, action, success) -> HttpResponse:
@@ -133,6 +146,76 @@ def manager_cancel_loan_line_view(
         messages.error(request, error.messages[0])
     return redirect_also_for_htmx(
         request, reverse("lending:manager-show-loan", args=[slug])
+    )
+
+
+def _correct_loan(
+    request: HttpRequest, slug: str, form, correct, success
+) -> HttpResponse:
+    """Apply a correction with the data of a form and show the page of the
+    loan with a message: the success, the first error of the form or the
+    refusal of the service."""
+    if form.is_valid():
+        try:
+            correct(form.cleaned_data)
+            messages.success(request, success)
+        except ValidationError as error:
+            messages.error(request, error.messages[0])
+    else:
+        field, errors = next(iter(form.errors.items()))
+        messages.error(request, f"{form[field].label}: {errors[0]}")
+    return redirect("lending:manager-show-loan", slug=slug)
+
+
+@require_http_methods(["POST"])
+@manager_required
+def manager_add_loan_line_view(request: HttpRequest, slug: str) -> HttpResponse:
+    def add_line(data: dict) -> None:
+        services.manager_add_loan_line(
+            user=request.user,
+            slug=slug,
+            item_id=data["item"].pk,
+            quantity=data["quantity"],
+            total_amount=data["total_amount"],
+        )
+
+    return _correct_loan(
+        request, slug, LoanLineForm(request.POST), add_line, _("Item added.")
+    )
+
+
+@require_http_methods(["POST"])
+@manager_required
+def manager_set_loan_line_amount_view(
+    request: HttpRequest, slug: str, line_id: int
+) -> HttpResponse:
+    def set_amount(data: dict) -> None:
+        services.manager_set_loan_line_amount(
+            user=request.user,
+            slug=slug,
+            line_id=line_id,
+            total_amount=data["total_amount"],
+        )
+
+    return _correct_loan(
+        request,
+        slug,
+        LoanLineAmountForm(request.POST),
+        set_amount,
+        _("Amount changed."),
+    )
+
+
+@require_http_methods(["POST"])
+@manager_required
+def manager_add_loan_comment_view(request: HttpRequest, slug: str) -> HttpResponse:
+    def add_comment(data: dict) -> None:
+        services.manager_add_loan_comment(
+            user=request.user, slug=slug, text=data["text"]
+        )
+
+    return _correct_loan(
+        request, slug, LoanCommentForm(request.POST), add_comment, _("Comment added.")
     )
 
 

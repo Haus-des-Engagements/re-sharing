@@ -10,6 +10,7 @@ from django.utils.html import escape
 from re_sharing.lending.models import Loan
 from re_sharing.lending.tests.factories import ItemFactory
 from re_sharing.lending.tests.factories import ItemImageFactory
+from re_sharing.lending.tests.factories import LoanCommentFactory
 from re_sharing.lending.tests.factories import LoanFactory
 from re_sharing.lending.tests.factories import LoanLineFactory
 from re_sharing.lending.tests.helpers import MONDAY
@@ -396,6 +397,47 @@ class TestLoanPage(TestCase):
 
         assert "Cancel Entire Booking" not in content
         assert reverse("lending:cancel-loan", args=[self.loan.slug]) not in content
+
+    def test_comments_of_managers_are_shown_oldest_first(self):
+        later = LoanCommentFactory(loan=self.loan, text="One cable is missing")
+        earlier = LoanCommentFactory(loan=self.loan, text="Returned a day late")
+        type(earlier).objects.filter(pk=earlier.pk).update(
+            created=timezone.now() - timedelta(days=1)
+        )
+        LoanCommentFactory(text="On another loan")
+        earlier.refresh_from_db()
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.url)
+
+        content = response.content.decode()
+        assert list(response.context["comments"]) == [earlier, later]
+        assert content.index("Returned a day late") < content.index(
+            "One cable is missing"
+        )
+        assert escape(earlier.user.get_full_name()) in content
+        assert timezone.localtime(earlier.created).strftime("%d.%m.%Y %H:%M") in content
+        assert "On another loan" not in content
+
+    def test_page_offers_no_comment_form(self):
+        LoanCommentFactory(loan=self.loan)
+        self.client.force_login(self.user)
+
+        content = self.client.get(self.url).content.decode()
+
+        assert "<textarea" not in content
+        assert (
+            reverse("lending:manager-add-loan-comment", args=[self.loan.slug])
+            not in content
+        )
+
+    def test_no_comments_section_without_comments(self):
+        self.client.force_login(self.user)
+
+        content = self.client.get(self.url).content.decode()
+
+        assert 'id="loan-comments"' not in content
+        assert "Comments" not in content
 
 
 class TestCancelViews(TestCase):

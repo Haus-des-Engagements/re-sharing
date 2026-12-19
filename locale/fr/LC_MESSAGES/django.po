@@ -2114,3 +2114,63 @@ msgstr "Nombre de lignes prêtées"
 
 msgid "Amount not yet invoiced"
 msgstr "Montant pas encore facturé"
+
+msgid "A cancelled booking cannot be changed"
+msgstr "Une réservation annulée ne peut pas être modifiée."
+
+msgid "The quantity must be at least one"
+msgstr "La quantité doit être d'au moins un."
+
+msgid "The amount cannot be negative"
+msgstr "Le montant ne peut pas être négatif."
+
+msgid "The amount of a cancelled item cannot be changed"
+msgstr "Le montant d'un objet annulé ne peut pas être modifié."
+
+msgid "Comment"
+msgstr "Commentaire"
+
+msgid "Loan comment"
+msgstr "Commentaire sur le prêt"
+
+msgid "Loan comments"
+msgstr "Commentaires sur les prêts"
+
+msgid "Item"
+msgstr "Objet"
+
+msgid "Quantity"
+msgstr "Quantité"
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "Leave empty to charge the daily price of the item."
+msgstr "Laisser vide pour facturer le prix journalier de l'objet."
+
+msgid "The borrower can read the comments on the page of the booking. No email is sent."
+msgstr "Les emprunteurs peuvent lire les commentaires sur la page du prêt. Aucun e-mail n'est envoyé."
+
+msgid "Item added."
+msgstr "Objet ajouté."
+
+msgid "Amount changed."
+msgstr "Montant modifié."
+
+msgid "Comment added."
+msgstr "Commentaire ajouté."
+
+msgid "Add an item"
+msgstr "Ajouter un objet"
+
+msgid "The item is added for the period of this booking. Availability, pickup and return days are not checked."
+msgstr "L'objet est ajouté pour la période de ce prêt. La disponibilité ainsi que les jours de retrait et de retour ne sont pas vérifiés."
+
+msgid "Add item"
+msgstr "Ajouter un objet"
+
+msgid "Comments"
+msgstr "Commentaires"
+
+msgid "Add comment"
+msgstr "Ajouter un commentaire"

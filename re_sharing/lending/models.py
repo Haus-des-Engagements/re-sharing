@@ -198,7 +198,12 @@ class Loan(TimeStampedModel):
         return self.pickup_from <= timezone.now()
 
     def is_cancelable(self):
+        """The borrower's rule: until the period starts."""
         return self.status != self.Status.CANCELLED and not self.has_started()
+
+    def is_cancelable_by_manager(self):
+        """Managers correct a loan also after its period."""
+        return self.status != self.Status.CANCELLED
 
     def is_confirmable(self):
         return self.status == self.Status.PENDING and not self.has_started()
@@ -260,7 +265,40 @@ class LoanLine(TimeStampedModel):
         return str(self.status.label)
 
     def is_cancelable(self):
+        """The borrower's rule: until the period of the loan starts."""
         return not self.is_cancelled and self.loan.is_cancelable()
+
+    def is_cancelable_by_manager(self):
+        return not self.is_cancelled
+
+
+class LoanComment(TimeStampedModel):
+    """What a manager notes on a loan. The borrower reads it on the page of
+    the loan. A comment is never changed, so it is not in the audit log."""
+
+    loan = ForeignKey(
+        Loan,
+        verbose_name=_("Loan"),
+        on_delete=CASCADE,
+        related_name="loancomments_of_loan",
+        related_query_name="loancomment_of_loan",
+    )
+    user = ForeignKey(
+        User,
+        verbose_name=_("User"),
+        on_delete=PROTECT,
+        related_name="loancomments_of_user",
+        related_query_name="loancomment_of_user",
+    )
+    text = CharField(_("Comment"), max_length=2048)
+
+    class Meta:
+        verbose_name = _("Loan comment")
+        verbose_name_plural = _("Loan comments")
+        ordering = ["created", "id"]
+
+    def __str__(self):
+        return self.text
 
 
 class LendingTimeSlot(TimeStampedModel):

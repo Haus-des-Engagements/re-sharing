@@ -1,7 +1,10 @@
+from datetime import datetime
+from datetime import time
 from datetime import timedelta
 from decimal import Decimal
 from http import HTTPStatus
 
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
@@ -11,11 +14,15 @@ from django.utils.html import escape
 from re_sharing.lending.models import Item
 from re_sharing.lending.models import ItemImage
 from re_sharing.lending.models import Loan
+from re_sharing.lending.models import LoanComment
 from re_sharing.lending.tests.factories import ItemFactory
 from re_sharing.lending.tests.factories import ItemImageFactory
+from re_sharing.lending.tests.factories import LoanCommentFactory
 from re_sharing.lending.tests.factories import LoanFactory
 from re_sharing.lending.tests.factories import LoanLineFactory
+from re_sharing.lending.tests.helpers import MONDAY
 from re_sharing.lending.tests.helpers import create_manager
+from re_sharing.lending.tests.helpers import upcoming
 from re_sharing.organizations.tests.factories import OrganizationFactory
 from re_sharing.users.tests.factories import UserFactory
 
@@ -36,6 +43,10 @@ def _loan_on(pickup_in_days, days=2, **kwargs):
         return_until=pickup_from + timedelta(days=days),
         **kwargs,
     )
+
+
+def _local_time(moment):
+    return timezone.localtime(moment).strftime("%d.%m.%Y %H:%M")
 
 
 class ManagerTestCase(TestCase):
@@ -189,20 +200,29 @@ class TestManagerLoanActions(ManagerTestCase):
         assert self.line.is_cancelled
         assert self.loan.status == Loan.Status.PENDING
 
-    def test_refused_after_the_period_has_started(self):
+    def test_confirming_is_refused_after_the_period_has_started(self):
         Loan.objects.filter(pk=self.loan.pk).update(
             pickup_from=timezone.now() - timedelta(hours=1)
         )
 
         response = self.client.post(self.confirm, follow=True)
-        self.client.post(self.cancel)
-        self.client.post(self.cancel_line)
 
         self.loan.refresh_from_db()
-        self.line.refresh_from_db()
         assert "This booking cannot be confirmed" in response.content.decode()
         assert self.loan.status == Loan.Status.PENDING
-        assert not self.line.is_cancelled
+
+    def test_cancelling_again_is_refused(self):
+        again = reverse(
+            "lending:manager-cancel-loan-line",
+            args=[self.loan.slug, self.cancelled_line.pk],
+        )
+
+        line_response = self.client.post(again, follow=True)
+        self.client.post(self.cancel)
+        loan_response = self.client.post(self.cancel, follow=True)
+
+        assert "This item cannot be cancelled" in line_response.content.decode()
+        assert "This booking cannot be cancelled" in loan_response.content.decode()
 
     def test_not_for_other_users(self):
         self.client.force_login(self.loan.user)
@@ -222,6 +242,337 @@ class TestManagerLoanActions(ManagerTestCase):
         assert (
             self.client.get(self.confirm).status_code == HTTPStatus.METHOD_NOT_ALLOWED
         )
+
+
+class TestManagerCancelsPastLoan(ManagerTestCase):
+    """Managers cancel on the page of a loan also after its period."""
+
+    def setUp(self):
+        super().setUp()
+        self.loan = _loan_on(-9)
+        self.line = LoanLineFactory(loan=self.loan, total_amount=Decimal("30.00"))
+        self.other_line = LoanLineFactory(loan=self.loan, total_amount=Decimal("20.00"))
+        self.cancelled_line = LoanLineFactory(
+            loan=self.loan, cancelled_at=timezone.now()
+        )
+        self.page = reverse("lending:manager-show-loan", args=[self.loan.slug])
+        self.cancel = reverse("lending:manager-cancel-loan", args=[self.loan.slug])
+
+    def _cancel_line_url(self, line):
+        return reverse(
+            "lending:manager-cancel-loan-line", args=[self.loan.slug, line.pk]
+        )
+
+    def test_page_offers_to_cancel_the_loan_and_each_active_line(self):
+        content = self.client.get(self.page).content.decode()
+
+        assert self.cancel in content
+        assert self._cancel_line_url(self.line) in content
+        assert self._cancel_line_url(self.other_line) in content
+        assert self._cancel_line_url(self.cancelled_line) not in content
+
+    def test_page_of_a_cancelled_loan_offers_no_cancelling(self):
+        self.client.post(self.cancel)
+
+        content = self.client.get(self.page).content.decode()
+
+        assert self.cancel not in content
+        assert self._cancel_line_url(self.line) not in content
+
+    def test_borrowers_page_offers_nothing(self):
+        self.client.force_login(self.loan.user)
+
+        content = self.client.get(self.loan.get_absolute_url()).content.decode()
+
+        assert "Cancel Entire Booking" not in content
+        assert "/cancel/" not in content
+
+    def test_row_in_the_list_offers_nothing(self):
+        response = self.client.get(
+            reverse("lending:manager-list-loans"), {"show_past_bookings": "on"}
+        )
+
+        assert self.loan in response.context["loans"]
+        assert self.cancel not in response.content.decode()
+
+    def test_cancel_the_loan(self):
+        response = self.client.post(self.cancel, follow=True)
+
+        self.loan.refresh_from_db()
+        self.assertRedirects(response, self.page)
+        assert self.loan.status == Loan.Status.CANCELLED
+        assert all(line.is_cancelled for line in self.loan.loanlines_of_loan.all())
+
+    def test_cancel_a_line(self):
+        self.client.post(self._cancel_line_url(self.line))
+
+        self.line.refresh_from_db()
+        assert self.line.is_cancelled
+        assert self.client.get(self.page).context["loan"].total_amount == Decimal(
+            "20.00"
+        )
+
+
+class ManagerCorrectionTestCase(ManagerTestCase):
+    """A confirmed loan over three days with 2 projectors at 5 € per day."""
+
+    def setUp(self):
+        super().setUp()
+        pickup_from = timezone.make_aware(datetime.combine(upcoming(MONDAY), time(12)))
+        self.loan = LoanFactory(
+            pickup_from=pickup_from, return_until=pickup_from + timedelta(days=2)
+        )
+        self.projector = ItemFactory(
+            name="Projector", quantity=5, daily_rate=Decimal("5.00")
+        )
+        self.line = LoanLineFactory(
+            loan=self.loan,
+            item=self.projector,
+            quantity=2,
+            daily_rate=Decimal("5.00"),
+            total_amount=Decimal("30.00"),
+        )
+        self.page = reverse("lending:manager-show-loan", args=[self.loan.slug])
+
+    def _cancel_the_loan(self):
+        self.client.post(reverse("lending:manager-cancel-loan", args=[self.loan.slug]))
+
+    def _assert_refused(self, response, text):
+        self.assertRedirects(response, self.page)
+        assert text in response.content.decode()
+
+
+class TestManagerAddsLine(ManagerCorrectionTestCase):
+    def setUp(self):
+        super().setUp()
+        self.screen = ItemFactory(name="Screen", daily_rate=None, managers_only=True)
+        self.url = reverse("lending:manager-add-loan-line", args=[self.loan.slug])
+
+    def _post(self, **overrides):
+        data = {"item": self.screen.pk, "quantity": "2", "total_amount": "12.00"}
+        data.update(overrides)
+        return self.client.post(self.url, data, follow=True)
+
+    def _added(self):
+        return list(self.loan.loanlines_of_loan.exclude(pk=self.line.pk))
+
+    def test_line_is_added(self):
+        response = self._post()
+
+        (line,) = self._added()
+        self.assertRedirects(response, self.page)
+        assert "Item added." in response.content.decode()
+        assert (line.item, line.quantity, line.total_amount) == (
+            self.screen,
+            2,
+            Decimal("12.00"),
+        )
+        assert response.context["loan"].total_amount == Decimal("42.00")
+
+    def test_line_without_an_amount_is_priced(self):
+        self._post(item=self.projector.pk, quantity="1", total_amount="")
+
+        (line,) = self._added()
+        assert (line.daily_rate, line.total_amount) == (
+            Decimal("5.00"),
+            Decimal("15.00"),
+        )
+
+    def test_quantity_of_zero_is_refused(self):
+        self._assert_refused(self._post(quantity="0"), "Quantity:")
+        assert not self._added()
+
+    def test_negative_amount_is_refused(self):
+        self._assert_refused(self._post(total_amount="-1"), "Amount:")
+        assert not self._added()
+
+    def test_unknown_item_is_refused(self):
+        self._assert_refused(self._post(item="0"), "Item:")
+        assert not self._added()
+
+    def test_cancelled_loan_is_refused(self):
+        self._cancel_the_loan()
+
+        self._assert_refused(self._post(), "A cancelled booking cannot be changed")
+        assert not self._added()
+
+    def test_only_by_post(self):
+        assert self.client.get(self.url).status_code == HTTPStatus.METHOD_NOT_ALLOWED
+
+    def test_not_for_other_users(self):
+        self.client.force_login(self.loan.user)
+
+        assert self.client.post(self.url).status_code == HTTPStatus.FORBIDDEN
+        assert not self._added()
+
+    def test_page_offers_all_items(self):
+        response = self.client.get(self.page)
+
+        assert self.url in response.content.decode()
+        assert set(response.context["line_form"].fields["item"].queryset) == {
+            self.projector,
+            self.screen,
+        }
+
+    def test_page_of_a_cancelled_loan_offers_no_form(self):
+        self._cancel_the_loan()
+
+        response = self.client.get(self.page)
+
+        assert self.url not in response.content.decode()
+
+
+class TestManagerSetsAmount(ManagerCorrectionTestCase):
+    def setUp(self):
+        super().setUp()
+        self.cancelled_line = LoanLineFactory(
+            loan=self.loan,
+            daily_rate=Decimal("3.00"),
+            total_amount=Decimal("9.00"),
+            cancelled_at=timezone.now(),
+        )
+        self.url = self._url(self.line)
+
+    def _url(self, line):
+        return reverse(
+            "lending:manager-set-loan-line-amount", args=[self.loan.slug, line.pk]
+        )
+
+    def _post(self, amount, line=None):
+        return self.client.post(
+            self._url(line or self.line), {"total_amount": amount}, follow=True
+        )
+
+    def _assert_unchanged(self):
+        self.line.refresh_from_db()
+        assert self.line.total_amount == Decimal("30.00")
+
+    def test_amount_is_set(self):
+        response = self._post("20.00")
+
+        self.line.refresh_from_db()
+        self.assertRedirects(response, self.page)
+        assert "Amount changed." in response.content.decode()
+        assert self.line.total_amount == Decimal("20.00")
+        assert response.context["loan"].total_amount == Decimal("20.00")
+
+    def test_negative_amount_is_refused(self):
+        self._assert_refused(self._post("-1"), "Amount:")
+        self._assert_unchanged()
+
+    def test_missing_amount_is_refused(self):
+        self._assert_refused(self._post(""), "Amount:")
+        self._assert_unchanged()
+
+    def test_cancelled_line_is_refused(self):
+        self._assert_refused(
+            self._post("20.00", line=self.cancelled_line),
+            "The amount of a cancelled item cannot be changed",
+        )
+
+    def test_only_by_post(self):
+        assert self.client.get(self.url).status_code == HTTPStatus.METHOD_NOT_ALLOWED
+
+    def test_not_for_other_users(self):
+        self.client.force_login(self.loan.user)
+
+        response = self.client.post(self.url, {"total_amount": "20.00"})
+
+        assert response.status_code == HTTPStatus.FORBIDDEN
+        self._assert_unchanged()
+
+    def test_page_has_an_amount_field_per_active_line(self):
+        content = self.client.get(self.page).content.decode()
+
+        assert self.url in content
+        assert 'value="30.00"' in content
+        assert self._url(self.cancelled_line) not in content
+
+    def test_borrowers_page_shows_the_new_amount_and_no_daily_price(self):
+        self._post("20.00")
+        self.client.force_login(self.loan.user)
+
+        response = self.client.get(self.loan.get_absolute_url())
+
+        content = response.content.decode()
+        (line, _cancelled) = response.context["lines"]
+        assert (line.total_amount, line.daily_rate) == (Decimal("20.00"), None)
+        assert "20.00 €" in content or "20,00 €" in content
+        assert "5.00 €" not in content
+        assert "5,00 €" not in content
+        assert 'name="total_amount"' not in content
+
+
+class TestManagerComments(ManagerTestCase):
+    def setUp(self):
+        super().setUp()
+        self.loan = LoanFactory()
+        self.page = reverse("lending:manager-show-loan", args=[self.loan.slug])
+        self.url = reverse("lending:manager-add-loan-comment", args=[self.loan.slug])
+
+    def _post(self, text="Returned a day late"):
+        return self.client.post(self.url, {"text": text}, follow=True)
+
+    def test_comment_is_shown_with_author_and_time(self):
+        response = self._post()
+
+        comment = LoanComment.objects.get()
+        content = response.content.decode()
+        self.assertRedirects(response, self.page)
+        assert "Comment added." in content
+        assert (comment.loan, comment.user) == (self.loan, self.manager)
+        assert "Returned a day late" in content
+        assert escape(self.manager.get_full_name()) in content
+        assert _local_time(comment.created) in content
+
+    def test_writing_a_comment_sends_no_email(self):
+        self._post()
+
+        assert LoanComment.objects.exists()
+        assert mail.outbox == []
+
+    def test_earlier_comment_is_listed_first(self):
+        later = LoanCommentFactory(loan=self.loan)
+        earlier = LoanCommentFactory(loan=self.loan)
+        LoanComment.objects.filter(pk=earlier.pk).update(
+            created=timezone.now() - timedelta(days=1)
+        )
+
+        response = self.client.get(self.page)
+
+        assert list(response.context["comments"]) == [earlier, later]
+
+    def test_empty_comment_is_refused(self):
+        response = self._post("   ")
+
+        self.assertRedirects(response, self.page)
+        assert "Comment:" in response.content.decode()
+        assert not LoanComment.objects.exists()
+
+    def test_cancelled_loan_can_be_commented(self):
+        self.client.post(reverse("lending:manager-cancel-loan", args=[self.loan.slug]))
+
+        assert self.url in self.client.get(self.page).content.decode()
+        self._post()
+
+        assert LoanComment.objects.get().loan == self.loan
+
+    def test_page_says_that_the_borrower_can_read_the_comments(self):
+        content = self.client.get(self.page).content.decode()
+
+        assert self.url in content
+        assert "The borrower can read the comments" in content
+
+    def test_only_by_post(self):
+        assert self.client.get(self.url).status_code == HTTPStatus.METHOD_NOT_ALLOWED
+
+    def test_not_for_other_users(self):
+        self.client.force_login(self.loan.user)
+
+        response = self.client.post(self.url, {"text": "Thank you"})
+
+        assert response.status_code == HTTPStatus.FORBIDDEN
+        assert not LoanComment.objects.exists()
 
 
 class TestManagerItems(ManagerTestCase):

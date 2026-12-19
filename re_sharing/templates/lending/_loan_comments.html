@@ -1,0 +1,9 @@
+{# What managers noted on a loan, oldest first. #}
+<ul class="list-group list-group-flush">
+  {% for comment in comments %}
+    <li class="list-group-item">
+      <div class="small text-body-secondary">{{ comment.user.get_full_name }} · {{ comment.created|date:"d.m.Y H:i" }}</div>
+      <div class="text-break">{{ comment.text|linebreaksbr }}</div>
+    </li>
+  {% endfor %}
+</ul>

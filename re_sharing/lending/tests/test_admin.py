@@ -7,6 +7,7 @@ from re_sharing.lending.tests.factories import ItemFactory
 from re_sharing.lending.tests.factories import ItemImageFactory
 from re_sharing.lending.tests.factories import LendingClosureFactory
 from re_sharing.lending.tests.factories import LendingTimeSlotFactory
+from re_sharing.lending.tests.factories import LoanCommentFactory
 from re_sharing.lending.tests.factories import LoanFactory
 from re_sharing.lending.tests.factories import LoanLineFactory
 from re_sharing.organizations.tests.factories import OrganizationFactory
@@ -60,6 +61,16 @@ class LendingAdminTest(TestCase):
 
         assert response.status_code == HTTPStatus.OK
         assert "Projector" in response.content.decode()
+
+    def test_loan_page_shows_its_comments(self):
+        comment = LoanCommentFactory(text="Returned a day late")
+
+        response = self.client.get(
+            reverse("admin:lending_loan_change", args=[comment.loan.pk])
+        )
+
+        assert response.status_code == HTTPStatus.OK
+        assert "Returned a day late" in response.content.decode()
 
     def test_time_slots_and_closures_are_listed(self):
         LendingTimeSlotFactory()

@@ -210,7 +210,11 @@ def show_loan_view(request: HttpRequest, slug: str) -> HttpResponse:
     return render(
         request,
         "lending/show-loan.html",
-        {"loan": loan, "lines": loan.loanlines_of_loan.select_related("item")},
+        {
+            "loan": loan,
+            "lines": loan.loanlines_of_loan.select_related("item"),
+            "comments": selectors.get_loan_comments(loan),
+        },
     )
 
 

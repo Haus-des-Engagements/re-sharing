@@ -1,3 +1,5 @@
+from datetime import datetime
+from datetime import time
 from datetime import timedelta
 from decimal import Decimal
 
@@ -12,11 +14,14 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from re_sharing.lending import selectors
 from re_sharing.lending import services
 from re_sharing.lending.models import Loan
+from re_sharing.lending.models import LoanComment
 from re_sharing.lending.models import LoanLine
 from re_sharing.lending.tests.factories import ItemFactory
 from re_sharing.lending.tests.factories import LendingClosureFactory
+from re_sharing.lending.tests.factories import LendingPauseFactory
 from re_sharing.lending.tests.factories import LoanFactory
 from re_sharing.lending.tests.factories import LoanLineFactory
 from re_sharing.lending.tests.helpers import MONDAY
@@ -369,13 +374,57 @@ class TestManagerActions(TestCase):
         assert line.is_cancelled
         assert self.loan.status == Loan.Status.PENDING
 
-    def test_not_after_the_period_has_started(self):
+    def _move_pickup(self, **ago):
+        pickup_from = timezone.now() - timedelta(**ago)
         Loan.objects.filter(pk=self.loan.pk).update(
-            pickup_from=timezone.now() - timedelta(hours=1)
+            pickup_from=pickup_from, return_until=pickup_from + timedelta(days=2)
         )
+
+    def test_confirm_not_after_the_period_has_started(self):
+        self._move_pickup(hours=1)
 
         with pytest.raises(ValidationError):
             services.manager_confirm_loan(user=self.manager, slug=self.loan.slug)
+
+    def test_cancel_loan_after_the_period_has_started_or_ended(self):
+        for ago in ({"hours": 1}, {"days": 9}):
+            with self.subTest(ago=ago):
+                loan = LoanFactory(pickup_from=timezone.now() - timedelta(**ago))
+                line = LoanLineFactory(loan=loan)
+
+                services.manager_cancel_loan(user=self.manager, slug=loan.slug)
+
+                loan.refresh_from_db()
+                line.refresh_from_db()
+                assert loan.status == Loan.Status.CANCELLED
+                assert line.is_cancelled
+
+    def test_cancel_line_after_the_period_has_started_or_ended(self):
+        for ago in ({"hours": 1}, {"days": 9}):
+            with self.subTest(ago=ago):
+                loan = LoanFactory(pickup_from=timezone.now() - timedelta(**ago))
+                line = LoanLineFactory(loan=loan, total_amount=Decimal("30.00"))
+                LoanLineFactory(loan=loan, total_amount=Decimal("20.00"))
+
+                services.manager_cancel_loan_line(
+                    user=self.manager, slug=loan.slug, line_id=line.pk
+                )
+
+                loan.refresh_from_db()
+                line.refresh_from_db()
+                assert line.is_cancelled
+                assert loan.status == Loan.Status.CONFIRMED
+                assert loan.total_amount == Decimal("20.00")
+
+    def test_cancelled_loan_and_line_cannot_be_cancelled_again(self):
+        self._move_pickup(days=9)
+
+        with pytest.raises(ValidationError):
+            services.manager_cancel_loan_line(
+                user=self.manager, slug=self.loan.slug, line_id=self.cancelled_line.pk
+            )
+
+        services.manager_cancel_loan(user=self.manager, slug=self.loan.slug)
         with pytest.raises(ValidationError):
             services.manager_cancel_loan(user=self.manager, slug=self.loan.slug)
         with pytest.raises(ValidationError):
@@ -396,3 +445,312 @@ class TestManagerActions(TestCase):
             )
         self.loan.refresh_from_db()
         assert self.loan.status == Loan.Status.PENDING
+
+
+def _at_noon(day):
+    return timezone.make_aware(datetime.combine(day, time(12)))
+
+
+class ManagerCorrectionTestCase(TestCase):
+    """A confirmed loan from Monday to Wednesday, three days, with one line."""
+
+    def setUp(self):
+        self.manager = create_manager()
+        self.monday = upcoming(MONDAY)
+        self.loan = self._loan_from(self.monday)
+        self.projector = ItemFactory(
+            name="Projector", quantity=5, daily_rate=Decimal("5.00")
+        )
+        self.line = LoanLineFactory(
+            loan=self.loan,
+            item=self.projector,
+            quantity=2,
+            daily_rate=Decimal("5.00"),
+            total_amount=Decimal("30.00"),
+        )
+
+    def _loan_from(self, pickup_date, **kwargs):
+        return LoanFactory(
+            pickup_from=_at_noon(pickup_date),
+            return_until=_at_noon(pickup_date + timedelta(days=2)),
+            **kwargs,
+        )
+
+
+class TestManagerAddsLine(ManagerCorrectionTestCase):
+    def setUp(self):
+        super().setUp()
+        self.screen = ItemFactory(name="Screen", quantity=1, daily_rate=None)
+
+    def _add(self, **overrides):
+        arguments = {
+            "user": self.manager,
+            "slug": self.loan.slug,
+            "item_id": self.screen.pk,
+            "quantity": 1,
+        }
+        arguments.update(overrides)
+        return services.manager_add_loan_line(**arguments)
+
+    def test_with_an_amount(self):
+        line = self._add(quantity=2, total_amount=Decimal("12.00"))
+
+        self.loan.refresh_from_db()
+        assert (line.loan, line.item, line.quantity) == (self.loan, self.screen, 2)
+        assert line.total_amount == Decimal("12.00")
+        assert not line.is_cancelled
+        assert self.loan.total_amount == Decimal("42.00")
+
+    def test_without_an_amount_is_priced_by_rate_quantity_and_days(self):
+        line = self._add(item_id=self.projector.pk, quantity=1)
+
+        assert line.total_amount == Decimal("15.00")
+        assert line.daily_rate == Decimal("5.00")
+
+    def test_item_without_a_price_costs_nothing(self):
+        line = self._add()
+
+        assert line.total_amount == Decimal("0.00")
+        assert line.daily_rate is None
+
+    def test_daily_rate_is_stored_only_when_it_gives_the_amount(self):
+        explained = self._add(
+            item_id=self.projector.pk, quantity=2, total_amount=Decimal("30.00")
+        )
+        agreed = self._add(
+            item_id=self.projector.pk, quantity=2, total_amount=Decimal("12.00")
+        )
+
+        assert explained.daily_rate == Decimal("5.00")
+        assert agreed.daily_rate is None
+
+    def test_item_already_on_the_loan_gets_a_line_of_its_own(self):
+        self._add(item_id=self.projector.pk, quantity=1)
+
+        assert [
+            (line.item, line.quantity) for line in self.loan.loanlines_of_loan.all()
+        ] == [(self.projector, 2), (self.projector, 1)]
+
+    def test_past_loan_and_nothing_in_stock(self):
+        past = self._loan_from(self.monday - timedelta(weeks=4))
+        LoanLineFactory(
+            loan=self._loan_from(self.monday - timedelta(weeks=4)),
+            item=self.screen,
+            quantity=1,
+        )
+        period = (past.pickup_from, past.return_until)
+        assert selectors.get_available_quantity(self.screen, *period) == 0
+
+        line = self._add(slug=past.slug)
+
+        assert line.loan == past
+        assert selectors.get_available_quantity(self.screen, *period) == 0
+
+    def test_pending_loan(self):
+        pending = self._loan_from(self.monday, status=Loan.Status.PENDING)
+
+        line = self._add(slug=pending.slug)
+
+        assert line.status == Loan.Status.PENDING
+
+    def test_while_lending_is_paused_and_closed(self):
+        LendingPauseFactory()
+        LendingClosureFactory()
+
+        assert self._add().pk
+
+    def test_managers_only_item(self):
+        tools = ItemFactory(managers_only=True)
+
+        assert self._add(item_id=tools.pk).item == tools
+
+    def test_line_of_a_confirmed_loan_counts_for_the_availability(self):
+        period = (self.loan.pickup_from, self.loan.return_until)
+        assert selectors.get_available_quantity(self.projector, *period) == 3  # noqa: PLR2004
+
+        self._add(item_id=self.projector.pk, quantity=2)
+
+        assert selectors.get_available_quantity(self.projector, *period) == 1
+
+    def test_cancelled_loan_is_refused(self):
+        cancelled = self._loan_from(self.monday, status=Loan.Status.CANCELLED)
+
+        with pytest.raises(ValidationError):
+            self._add(slug=cancelled.slug)
+        assert not cancelled.loanlines_of_loan.exists()
+
+    def test_quantity_below_one_is_refused(self):
+        for quantity in (0, -1):
+            with pytest.raises(ValidationError):
+                self._add(quantity=quantity)
+        assert self.loan.loanlines_of_loan.count() == 1
+
+    def test_negative_amount_is_refused(self):
+        with pytest.raises(ValidationError):
+            self._add(total_amount=Decimal("-1.00"))
+        assert self.loan.loanlines_of_loan.count() == 1
+
+    def test_amount_beyond_what_a_line_can_hold_is_refused(self):
+        with pytest.raises(ValidationError):
+            self._add(total_amount=Decimal("1000000.00"))
+        assert self.loan.loanlines_of_loan.count() == 1
+
+    def test_unknown_item_and_unknown_loan_are_not_found(self):
+        with pytest.raises(Http404):
+            self._add(item_id=0)
+        with pytest.raises(Http404):
+            self._add(slug="no-such-loan")
+
+    def test_not_for_users_who_are_not_managers(self):
+        with pytest.raises(PermissionDenied):
+            self._add(user=self.loan.user)
+        assert self.loan.loanlines_of_loan.count() == 1
+
+
+class TestManagerSetsAmount(ManagerCorrectionTestCase):
+    def setUp(self):
+        super().setUp()
+        self.other_line = LoanLineFactory(loan=self.loan, total_amount=Decimal("20.00"))
+
+    def _set(self, amount, **overrides):
+        arguments = {
+            "user": self.manager,
+            "slug": self.loan.slug,
+            "line_id": self.line.pk,
+            "total_amount": Decimal(amount),
+        }
+        arguments.update(overrides)
+        return services.manager_set_loan_line_amount(**arguments)
+
+    def _assert_unchanged(self):
+        self.line.refresh_from_db()
+        assert self.line.total_amount == Decimal("30.00")
+        assert self.line.daily_rate == Decimal("5.00")
+
+    def test_new_amount_and_total(self):
+        line = self._set("20.00")
+
+        self.line.refresh_from_db()
+        self.loan.refresh_from_db()
+        assert line == self.line
+        assert self.line.total_amount == Decimal("20.00")
+        assert self.loan.total_amount == Decimal("40.00")
+
+    def test_free_of_charge(self):
+        self._set("0.00")
+
+        self.line.refresh_from_db()
+        assert self.line.total_amount == Decimal("0.00")
+        assert self.line.daily_rate is None
+
+    def test_daily_rate_is_emptied_when_it_no_longer_gives_the_amount(self):
+        self._set("20.00")
+
+        self.line.refresh_from_db()
+        assert self.line.daily_rate is None
+
+    def test_daily_rate_is_kept_when_it_still_gives_the_amount(self):
+        self._set("30.00")
+
+        self.line.refresh_from_db()
+        assert self.line.daily_rate == Decimal("5.00")
+
+    def test_line_without_daily_rate_stays_without(self):
+        LoanLine.objects.filter(pk=self.other_line.pk).update(daily_rate=None)
+
+        self._set("0.00", line_id=self.other_line.pk)
+
+        self.other_line.refresh_from_db()
+        assert self.other_line.daily_rate is None
+
+    def test_past_loan(self):
+        Loan.objects.filter(pk=self.loan.pk).update(
+            pickup_from=self.loan.pickup_from - timedelta(weeks=4),
+            return_until=self.loan.return_until - timedelta(weeks=4),
+        )
+
+        self._set("20.00")
+
+        self.line.refresh_from_db()
+        assert self.line.total_amount == Decimal("20.00")
+
+    def test_negative_amount_is_refused(self):
+        with pytest.raises(ValidationError):
+            self._set("-0.01")
+        self._assert_unchanged()
+
+    def test_amount_beyond_what_a_line_can_hold_is_refused(self):
+        with pytest.raises(ValidationError):
+            self._set("1000000.00")
+        self._assert_unchanged()
+
+    def test_cancelled_line_is_refused(self):
+        LoanLine.objects.filter(pk=self.line.pk).update(cancelled_at=timezone.now())
+
+        with pytest.raises(ValidationError):
+            self._set("20.00")
+        self._assert_unchanged()
+
+    def test_line_of_another_loan_is_not_found(self):
+        foreign_line = LoanLineFactory(total_amount=Decimal("15.00"))
+
+        with pytest.raises(Http404):
+            self._set("20.00", line_id=foreign_line.pk)
+        foreign_line.refresh_from_db()
+        assert foreign_line.total_amount == Decimal("15.00")
+
+    def test_not_for_users_who_are_not_managers(self):
+        with pytest.raises(PermissionDenied):
+            self._set("20.00", user=self.loan.user)
+        self._assert_unchanged()
+
+
+class TestManagerComments(TestCase):
+    def setUp(self):
+        self.manager = create_manager()
+        self.loan = LoanFactory()
+
+    def _comment(self, text="Returned a day late", **overrides):
+        arguments = {"user": self.manager, "slug": self.loan.slug, "text": text}
+        arguments.update(overrides)
+        return services.manager_add_loan_comment(**arguments)
+
+    def test_comment_is_created_with_its_author(self):
+        comment = self._comment()
+
+        assert LoanComment.objects.get() == comment
+        assert (comment.loan, comment.user, comment.text) == (
+            self.loan,
+            self.manager,
+            "Returned a day late",
+        )
+
+    def test_on_a_cancelled_loan(self):
+        cancelled = LoanFactory(status=Loan.Status.CANCELLED)
+
+        assert self._comment(slug=cancelled.slug).loan == cancelled
+
+    def test_text_is_stored_without_surrounding_blanks(self):
+        assert self._comment("  One cable is missing \n").text == (
+            "One cable is missing"
+        )
+
+    def test_empty_text_is_refused(self):
+        for text in ("", "   "):
+            with pytest.raises(ValidationError):
+                self._comment(text)
+        assert not LoanComment.objects.exists()
+
+    def test_text_that_is_too_long_is_refused(self):
+        with pytest.raises(ValidationError):
+            self._comment("x" * 2049)
+        assert not LoanComment.objects.exists()
+
+    def test_unknown_loan_is_not_found(self):
+        with pytest.raises(Http404):
+            self._comment(slug="no-such-loan")
+
+    def test_not_for_users_who_are_not_managers(self):
+        with pytest.raises(PermissionDenied):
+            self._comment(user=self.loan.user)
+        assert not LoanComment.objects.exists()

@@ -26,3 +26,37 @@ class ItemImageForm(forms.ModelForm):
             "image": _("Image"),
             "description": _("Description"),
         }
+
+
+class LoanLineForm(forms.Form):
+    """A line a manager adds to a loan. Every item is offered, also those for
+    managers only."""
+
+    item = forms.ModelChoiceField(label=_("Item"), queryset=Item.objects.all())
+    quantity = forms.IntegerField(label=_("Quantity"), min_value=1, initial=1)
+    total_amount = forms.DecimalField(
+        label=_("Amount"),
+        required=False,
+        min_value=0,
+        max_digits=8,
+        decimal_places=2,
+        help_text=_("Leave empty to charge the daily price of the item."),
+    )
+
+
+class LoanLineAmountForm(forms.Form):
+    total_amount = forms.DecimalField(
+        label=_("Amount"), min_value=0, max_digits=8, decimal_places=2
+    )
+
+
+class LoanCommentForm(forms.Form):
+    text = forms.CharField(
+        label=_("Comment"),
+        max_length=2048,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text=_(
+            "The borrower can read the comments on the page of the booking. "
+            "No email is sent."
+        ),
+    )

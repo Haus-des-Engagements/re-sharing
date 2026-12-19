@@ -8,9 +8,11 @@ from django.utils import timezone
 from re_sharing.lending import selectors
 from re_sharing.lending.models import LendingTimeSlot
 from re_sharing.lending.models import Loan
+from re_sharing.lending.models import LoanComment
 from re_sharing.lending.tests.factories import ItemFactory
 from re_sharing.lending.tests.factories import ItemImageFactory
 from re_sharing.lending.tests.factories import LendingClosureFactory
+from re_sharing.lending.tests.factories import LoanCommentFactory
 from re_sharing.lending.tests.factories import LoanFactory
 from re_sharing.lending.tests.factories import LoanLineFactory
 from re_sharing.lending.tests.helpers import MONDAY
@@ -275,3 +277,19 @@ class TestLoans(TestCase):
         LoanFactory(organization=organization)
 
         assert list(selectors.get_dashboard_loans(user=user)) == []
+
+
+class TestLoanComments(TestCase):
+    def test_comments_of_the_loan_oldest_first(self):
+        loan = LoanFactory()
+        later = LoanCommentFactory(loan=loan)
+        earlier = LoanCommentFactory(loan=loan)
+        LoanComment.objects.filter(pk=earlier.pk).update(
+            created=timezone.now() - timedelta(days=1)
+        )
+        LoanCommentFactory()
+
+        assert list(selectors.get_loan_comments(loan)) == [earlier, later]
+
+    def test_loan_without_comments(self):
+        assert not selectors.get_loan_comments(LoanFactory()).exists()

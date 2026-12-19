@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% load i18n %}
+{% load crispy_forms_tags %}
 
 {% block content %}
   <div class="my-3">
@@ -35,7 +36,7 @@
                 </button>
               </form>
             {% endif %}
-            {% if loan.is_cancelable %}
+            {% if loan.is_cancelable_by_manager %}
               <form method="post"
                     action="{% url 'lending:manager-cancel-loan' slug=loan.slug %}">
                 {% csrf_token %}
@@ -76,7 +77,50 @@
           </div>
         </div>
       </div>
-      {% include "lending/_loan_lines.html" with cancel_line_url_name="lending:manager-cancel-loan-line" %}
+      {% include "lending/_loan_lines.html" with cancel_line_url_name="lending:manager-cancel-loan-line" for_manager=True %}
+      {% if line_form %}
+        <div class="card mb-4">
+          <div class="card-header">
+            <h5 class="mb-0">{% trans "Add an item" %}</h5>
+          </div>
+          <div class="card-body">
+            <form method="post"
+                  action="{% url 'lending:manager-add-loan-line' slug=loan.slug %}">
+              {% csrf_token %}
+              <div class="row">
+                <div class="col-md-6">{{ line_form.item|as_crispy_field }}</div>
+                <div class="col-md-3">{{ line_form.quantity|as_crispy_field }}</div>
+                <div class="col-md-3">{{ line_form.total_amount|as_crispy_field }}</div>
+              </div>
+              <p class="form-text">
+                {% trans "The item is added for the period of this booking. Availability, pickup and return days are not checked." %}
+              </p>
+              <button type="submit" class="btn btn-primary">
+                <svg width="1em" height="1em">
+                  <use href="#bi-plus-lg" />
+                </svg>
+                {% trans "Add item" %}
+              </button>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+      <div class="card mb-4" id="loan-comments">
+        <div class="card-header">
+          <h5 class="mb-0">{% trans "Comments" %}</h5>
+        </div>
+        {% if comments %}
+          {% include "lending/_loan_comments.html" %}
+        {% endif %}
+        <div class="card-body">
+          <form method="post"
+                action="{% url 'lending:manager-add-loan-comment' slug=loan.slug %}">
+            {% csrf_token %}
+            {{ comment_form.text|as_crispy_field }}
+            <button type="submit" class="btn btn-primary">{% trans "Add comment" %}</button>
+          </form>
+        </div>
+      </div>
     </div>
     <div class="col-md-4">
       {% include "lending/_loan_period.html" %}

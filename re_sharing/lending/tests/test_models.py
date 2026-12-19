@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 from django.db import IntegrityError
 from django.db import transaction
+from django.db.models import ProtectedError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -13,10 +14,12 @@ from django.utils import timezone
 from re_sharing.lending.models import Item
 from re_sharing.lending.models import LendingTimeSlot
 from re_sharing.lending.models import Loan
+from re_sharing.lending.models import LoanComment
 from re_sharing.lending.tests.factories import ItemFactory
 from re_sharing.lending.tests.factories import ItemImageFactory
 from re_sharing.lending.tests.factories import LendingClosureFactory
 from re_sharing.lending.tests.factories import LendingTimeSlotFactory
+from re_sharing.lending.tests.factories import LoanCommentFactory
 from re_sharing.lending.tests.factories import LoanFactory
 from re_sharing.lending.tests.factories import LoanLineFactory
 
@@ -111,6 +114,14 @@ class TestLoan(TestCase):
         assert not started.is_cancelable()
         assert not cancelled.is_cancelable()
 
+    def test_cancelable_by_a_manager_unless_cancelled(self):
+        started = LoanFactory(pickup_from=timezone.now() - timedelta(hours=1))
+        cancelled = LoanFactory(status=Loan.Status.CANCELLED)
+
+        assert LoanFactory().is_cancelable_by_manager()
+        assert started.is_cancelable_by_manager()
+        assert not cancelled.is_cancelable_by_manager()
+
     def test_confirmable_when_pending_and_not_started(self):
         pending = LoanFactory(status=Loan.Status.PENDING)
         confirmed = LoanFactory()
@@ -156,6 +167,45 @@ class TestLoanLine(TestCase):
         assert active.is_cancelable()
         assert not cancelled.is_cancelable()
         assert not started.is_cancelable()
+
+    def test_cancelable_by_a_manager_unless_cancelled(self):
+        started = LoanLineFactory(
+            loan=LoanFactory(pickup_from=timezone.now() - timedelta(hours=1))
+        )
+        cancelled = LoanLineFactory(cancelled_at=timezone.now())
+
+        assert started.is_cancelable_by_manager()
+        assert not cancelled.is_cancelable_by_manager()
+
+
+class TestLoanComment(TestCase):
+    def test_text_is_the_comment(self):
+        assert str(LoanCommentFactory(text="Returned a day late")) == (
+            "Returned a day late"
+        )
+
+    def test_comments_of_a_loan_are_ordered_oldest_first(self):
+        loan = LoanFactory()
+        first = LoanCommentFactory(loan=loan)
+        second = LoanCommentFactory(loan=loan)
+        LoanComment.objects.filter(pk=first.pk).update(
+            created=timezone.now() - timedelta(days=1)
+        )
+
+        assert list(loan.loancomments_of_loan.all()) == [first, second]
+
+    def test_comments_are_deleted_with_their_loan(self):
+        comment = LoanCommentFactory()
+
+        comment.loan.delete()
+
+        assert not LoanComment.objects.exists()
+
+    def test_author_cannot_be_deleted(self):
+        comment = LoanCommentFactory()
+
+        with pytest.raises(ProtectedError):
+            comment.user.delete()
 
 
 class TestLendingTimeSlot(TestCase):

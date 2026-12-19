@@ -1,6 +1,9 @@
 {% load i18n %}
+{% load l10n %}
 
 {# The lines of a loan. `cancel_line_url_name` names the route that cancels a line. #}
+{# With `for_manager` a line can be cancelled by the manager's rule, also after the period has started, #}
+{# and the amount of an active line can be set. #}
 <div class="card mb-4">
   <div class="card-header">
     <h5 class="mb-0">{% trans "Booked Items" %}</h5>
@@ -33,14 +36,32 @@
               <span class="badge text-bg-status-{{ line.status }}">{{ line.get_status_display }}</span>
             </td>
             <td class="text-end">
-              {% if line.total_amount %}
+              {% if for_manager and not line.is_cancelled %}
+                <form method="post"
+                      action="{% url 'lending:manager-set-loan-line-amount' slug=loan.slug line_id=line.pk %}"
+                      class="d-flex justify-content-end gap-1">
+                  {% csrf_token %}
+                  <div class="input-group input-group-sm flex-nowrap w-auto">
+                    <input type="number"
+                           name="total_amount"
+                           value="{{ line.total_amount|unlocalize }}"
+                           min="0"
+                           step="0.01"
+                           required
+                           class="form-control text-end"
+                           aria-label="{% trans 'Amount' %}" />
+                    <span class="input-group-text">€</span>
+                  </div>
+                  <button type="submit" class="btn btn-outline-primary btn-sm">{% trans "Save" %}</button>
+                </form>
+              {% elif line.total_amount %}
                 {{ line.total_amount|floatformat:2 }} €
               {% else %}
                 -
               {% endif %}
             </td>
             <td class="text-end">
-              {% if line.is_cancelable %}
+              {% if for_manager and line.is_cancelable_by_manager or not for_manager and line.is_cancelable %}
                 <button class="btn btn-outline-danger btn-sm"
                         hx-confirm="{% trans 'Are you sure you want to cancel this item?' %}"
                         hx-post="{% url cancel_line_url_name slug=loan.slug line_id=line.pk %}"

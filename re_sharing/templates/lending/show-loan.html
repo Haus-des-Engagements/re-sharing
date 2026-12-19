@@ -59,6 +59,14 @@
         </div>
       </div>
       {% include "lending/_loan_lines.html" with cancel_line_url_name="lending:cancel-loan-line" %}
+      {% if comments %}
+        <div class="card mb-4" id="loan-comments">
+          <div class="card-header">
+            <h5 class="mb-0">{% trans "Comments" %}</h5>
+          </div>
+          {% include "lending/_loan_comments.html" %}
+        </div>
+      {% endif %}
     </div>
     <div class="col-md-4">
       {% include "lending/_loan_period.html" %}

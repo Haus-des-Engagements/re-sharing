@@ -7,6 +7,7 @@ from .models import LendingClosure
 from .models import LendingPause
 from .models import LendingTimeSlot
 from .models import Loan
+from .models import LoanComment
 from .models import LoanLine
 
 
@@ -28,6 +29,12 @@ class LoanLineInline(admin.TabularInline):
     model = LoanLine
     extra = 0
     autocomplete_fields = ["item"]
+
+
+class LoanCommentInline(admin.TabularInline):
+    model = LoanComment
+    extra = 0
+    autocomplete_fields = ["user"]
 
 
 @admin.register(Loan)
@@ -53,7 +60,7 @@ class LoanAdmin(ImportExportMixin, admin.ModelAdmin):
     autocomplete_fields = ["organization", "user"]
     readonly_fields = ["uuid", "slug", "created", "updated"]
     ordering = ["-created"]
-    inlines = [LoanLineInline]
+    inlines = [LoanLineInline, LoanCommentInline]
 
 
 @admin.register(LendingTimeSlot)

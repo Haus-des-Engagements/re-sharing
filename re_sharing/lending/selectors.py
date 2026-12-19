@@ -15,6 +15,7 @@ from re_sharing.lending.models import LendingClosure
 from re_sharing.lending.models import LendingPause
 from re_sharing.lending.models import LendingTimeSlot
 from re_sharing.lending.models import Loan
+from re_sharing.lending.models import LoanComment
 from re_sharing.lending.models import LoanLine
 from re_sharing.organizations.models import Organization
 from re_sharing.organizations.services import (
@@ -266,6 +267,11 @@ def _on_local_date(field: str, day: date) -> Q:
 
 def get_loan_with_lines(slug: str) -> Loan | None:
     return _with_lines(Loan.objects.filter(slug=slug)).first()
+
+
+def get_loan_comments(loan: Loan) -> QuerySet[LoanComment]:
+    """What managers noted on the loan, oldest first."""
+    return loan.loancomments_of_loan.select_related("user").order_by("created", "id")
 
 
 # ---- report -----------------------------------------------------------------

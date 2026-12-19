@@ -4242,3 +4242,54 @@ msgstr "Wird bei der Online-Unterschrift angegeben. Leer bei einem hochgeladenen
 
 msgid "This agreement has no signed SEPA mandate. It can be approved all the same; its fees are not collected until a mandate is signed."
 msgstr "Für diese Vereinbarung liegt kein unterschriebenes SEPA-Lastschriftmandat vor. Sie kann trotzdem zugesagt werden; die Beträge werden erst eingezogen, wenn ein Mandat unterschrieben ist."
+
+msgid "A cancelled booking cannot be changed"
+msgstr "Eine stornierte Buchung kann nicht geändert werden."
+
+msgid "The quantity must be at least one"
+msgstr "Die Anzahl muss mindestens eins sein."
+
+msgid "The amount cannot be negative"
+msgstr "Der Betrag darf nicht negativ sein."
+
+msgid "The amount of a cancelled item cannot be changed"
+msgstr "Der Betrag eines stornierten Gegenstands kann nicht geändert werden."
+
+msgid "Comment"
+msgstr "Kommentar"
+
+msgid "Loan comment"
+msgstr "Kommentar zur Materialausleihe"
+
+msgid "Loan comments"
+msgstr "Kommentare zu Materialausleihen"
+
+msgid "Leave empty to charge the daily price of the item."
+msgstr "Leer lassen, um den Preis pro Tag des Gegenstands zu berechnen."
+
+msgid "The borrower can read the comments on the page of the booking. No email is sent."
+msgstr "Die Ausleihenden können die Kommentare auf der Seite der Materialausleihe lesen. Es wird keine E-Mail verschickt."
+
+msgid "Item added."
+msgstr "Gegenstand hinzugefügt."
+
+msgid "Amount changed."
+msgstr "Betrag geändert."
+
+msgid "Comment added."
+msgstr "Kommentar hinzugefügt."
+
+msgid "Add an item"
+msgstr "Gegenstand hinzufügen"
+
+msgid "The item is added for the period of this booking. Availability, pickup and return days are not checked."
+msgstr "Der Gegenstand wird für den Zeitraum dieser Materialausleihe hinzugefügt. Verfügbarkeit, Abhol- und Rückgabetage werden nicht geprüft."
+
+msgid "Add item"
+msgstr "Gegenstand hinzufügen"
+
+msgid "Comments"
+msgstr "Kommentare"
+
+msgid "Add comment"
+msgstr "Kommentar hinzufügen"

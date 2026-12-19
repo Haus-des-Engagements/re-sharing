@@ -17,6 +17,7 @@ from re_sharing.lending.models import LendingClosure
 from re_sharing.lending.models import LendingPause
 from re_sharing.lending.models import LendingTimeSlot
 from re_sharing.lending.models import Loan
+from re_sharing.lending.models import LoanComment
 from re_sharing.lending.models import LoanLine
 from re_sharing.organizations.tests.factories import OrganizationFactory
 from re_sharing.users.tests.factories import UserFactory
@@ -62,6 +63,15 @@ class LoanLineFactory(DjangoModelFactory):
 
     class Meta:
         model = LoanLine
+
+
+class LoanCommentFactory(DjangoModelFactory):
+    loan = SubFactory(LoanFactory)
+    user = SubFactory(UserFactory)
+    text = "Returned a day late"
+
+    class Meta:
+        model = LoanComment
 
 
 class LendingTimeSlotFactory(DjangoModelFactory):

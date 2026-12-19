@@ -1,5 +1,6 @@
 """Writes of the lending app."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from datetime import datetime
@@ -16,6 +17,7 @@ from django.utils.translation import gettext_lazy as _
 from re_sharing.lending import selectors
 from re_sharing.lending.models import Item
 from re_sharing.lending.models import Loan
+from re_sharing.lending.models import LoanComment
 from re_sharing.lending.models import LoanLine
 from re_sharing.organizations.models import Organization
 from re_sharing.organizations.services import user_has_normal_bookingpermission
@@ -203,12 +205,12 @@ def get_loan_for_user(*, user, slug: str) -> Loan:
 
 def cancel_loan(*, user, slug: str) -> Loan:
     loan = get_loan_for_user(user=user, slug=slug)
-    return _cancel_loan(loan, user)
+    return _cancel_loan(loan, user, cancelable=Loan.is_cancelable)
 
 
 def cancel_loan_line(*, user, slug: str, line_id: int) -> LoanLine:
     loan = get_loan_for_user(user=user, slug=slug)
-    return _cancel_line(loan, line_id, user)
+    return _cancel_line(loan, line_id, user, cancelable=LoanLine.is_cancelable)
 
 
 def manager_confirm_loan(*, user, slug: str) -> Loan:
@@ -223,11 +225,17 @@ def manager_confirm_loan(*, user, slug: str) -> Loan:
 
 
 def manager_cancel_loan(*, user, slug: str) -> Loan:
-    return _cancel_loan(_get_loan_for_manager(user, slug), user)
+    """Cancel a loan, also after its period has started or ended."""
+    loan = _get_loan_for_manager(user, slug)
+    return _cancel_loan(loan, user, cancelable=Loan.is_cancelable_by_manager)
 
 
 def manager_cancel_loan_line(*, user, slug: str, line_id: int) -> LoanLine:
-    return _cancel_line(_get_loan_for_manager(user, slug), line_id, user)
+    """Cancel a line, also after the period of its loan has started or ended."""
+    loan = _get_loan_for_manager(user, slug)
+    return _cancel_line(
+        loan, line_id, user, cancelable=LoanLine.is_cancelable_by_manager
+    )
 
 
 def _get_loan_for_manager(user, slug: str) -> Loan:
@@ -236,8 +244,9 @@ def _get_loan_for_manager(user, slug: str) -> Loan:
     return get_object_or_404(Loan, slug=slug)
 
 
-def _cancel_loan(loan: Loan, user) -> Loan:
-    if not loan.is_cancelable():
+def _cancel_loan(loan: Loan, user, *, cancelable: Callable[[Loan], bool]) -> Loan:
+    """`cancelable` is the rule of who cancels: the borrower's or the manager's."""
+    if not cancelable(loan):
         raise ValidationError(_("This booking cannot be cancelled"))
     with set_actor(user), transaction.atomic():
         loan.status = Loan.Status.CANCELLED
@@ -249,11 +258,102 @@ def _cancel_loan(loan: Loan, user) -> Loan:
     return loan
 
 
-def _cancel_line(loan: Loan, line_id: int, user) -> LoanLine:
+def _cancel_line(
+    loan: Loan, line_id: int, user, *, cancelable: Callable[[LoanLine], bool]
+) -> LoanLine:
     line = get_object_or_404(LoanLine, pk=line_id, loan=loan)
-    if not line.is_cancelable():
+    if not cancelable(line):
         raise ValidationError(_("This item cannot be cancelled"))
     with set_actor(user):
         line.cancelled_at = timezone.now()
         line.save()
     return line
+
+
+# ---- corrections by managers ---------------------------------------------------
+
+
+def manager_add_loan_line(
+    *,
+    user,
+    slug: str,
+    item_id: int,
+    quantity: int,
+    total_amount: Decimal | None = None,
+) -> LoanLine:
+    """
+    Add a line for the period of the loan. The manager records what happened:
+    stock, pickup and return days, closures and a pause are not checked.
+    Without an amount the line is priced like any other.
+    """
+    loan = _get_loan_for_manager(user, slug)
+    if loan.status == Loan.Status.CANCELLED:
+        raise ValidationError(_("A cancelled booking cannot be changed"))
+    if quantity < 1:
+        raise ValidationError(_("The quantity must be at least one"))
+    item = get_object_or_404(Item, pk=item_id)
+    if total_amount is None:
+        total_amount = selectors.calculate_line_total(
+            item.daily_rate, quantity, _count_days(loan)
+        )
+    _check_amount(total_amount)
+
+    line = LoanLine(
+        loan=loan,
+        item=item,
+        quantity=quantity,
+        daily_rate=_rate_that_gives(total_amount, item.daily_rate, quantity, loan),
+        total_amount=total_amount,
+    )
+    line.full_clean()
+    with set_actor(user):
+        line.save()
+    return line
+
+
+def manager_set_loan_line_amount(
+    *, user, slug: str, line_id: int, total_amount: Decimal
+) -> LoanLine:
+    """Set the amount of an active line. Its daily rate is emptied unless it
+    still gives the amount."""
+    loan = _get_loan_for_manager(user, slug)
+    line = get_object_or_404(LoanLine, pk=line_id, loan=loan)
+    if line.is_cancelled:
+        raise ValidationError(_("The amount of a cancelled item cannot be changed"))
+    _check_amount(total_amount)
+
+    line.total_amount = total_amount
+    line.daily_rate = _rate_that_gives(
+        total_amount, line.daily_rate, line.quantity, loan
+    )
+    line.full_clean()
+    with set_actor(user):
+        line.save()
+    return line
+
+
+def manager_add_loan_comment(*, user, slug: str, text: str) -> LoanComment:
+    """Note something on a loan, also on a cancelled one. The borrower reads
+    it on the page of the loan; nobody is notified."""
+    loan = _get_loan_for_manager(user, slug)
+    comment = LoanComment(loan=loan, user=user, text=text.strip())
+    comment.full_clean()
+    comment.save()
+    return comment
+
+
+def _count_days(loan: Loan) -> int:
+    return selectors.count_days(loan.pickup_date, loan.return_date)
+
+
+def _check_amount(total_amount: Decimal) -> None:
+    if total_amount < 0:
+        raise ValidationError(_("The amount cannot be negative"))
+
+
+def _rate_that_gives(
+    total_amount: Decimal, daily_rate: Decimal | None, quantity: int, loan: Loan
+) -> Decimal | None:
+    """A line keeps its daily rate only while the rate explains its amount."""
+    priced = selectors.calculate_line_total(daily_rate, quantity, _count_days(loan))
+    return daily_rate if priced == total_amount else None

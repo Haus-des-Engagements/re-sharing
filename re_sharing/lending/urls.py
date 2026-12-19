@@ -46,9 +46,24 @@ urlpatterns = [
         name="manager-cancel-loan",
     ),
     lending_path(
+        "manager/loans/<slug:slug>/lines/add/",
+        views_manager.manager_add_loan_line_view,
+        name="manager-add-loan-line",
+    ),
+    lending_path(
         "manager/loans/<slug:slug>/lines/<int:line_id>/cancel/",
         views_manager.manager_cancel_loan_line_view,
         name="manager-cancel-loan-line",
+    ),
+    lending_path(
+        "manager/loans/<slug:slug>/lines/<int:line_id>/amount/",
+        views_manager.manager_set_loan_line_amount_view,
+        name="manager-set-loan-line-amount",
+    ),
+    lending_path(
+        "manager/loans/<slug:slug>/comments/add/",
+        views_manager.manager_add_loan_comment_view,
+        name="manager-add-loan-comment",
     ),
     lending_path(
         "manager/items/",
