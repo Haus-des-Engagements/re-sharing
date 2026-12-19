@@ -33,7 +33,7 @@ Online unterschreiben können nur Mitglieder der Organisation. Du als Manager*in
 
 **Was Organisationen tun und was du tust, ist getrennt.** Organisationen unterschreiben auf ihren eigenen Formularen; alles, was mit Papier zu tun hat, findest du auf der Seite der Vereinbarung bzw. des Mandats unter **Verwalten**:
 
-- **Papiermandat eintragen** (Seite der Vereinbarung): Bankdaten speichern und den Scan gleich mitgeben – oder erst speichern, auf der Seite des Mandats das Mandat mit der Mandatsreferenz herunterladen, unterschreiben lassen und den Scan dort hochladen.
+- **Papiermandat eintragen** (Seite der Vereinbarung): Bankdaten speichern und den Scan gleich mitgeben – oder erst speichern, auf der Seite des Mandats das Mandat mit der Mandatsreferenz herunterladen, unterschreiben lassen und den Scan dort hochladen. Hat das Mandat schon eine Referenz, weil es vor re-sharing unterschrieben wurde, trägst du sie im Feld **Mandatsreferenz** ein, genau wie auf dem Papier; bleibt das Feld leer, vergibt re-sharing die nächste freie Referenz.
 - **Unterschriebenen Vertrag hochladen** (Seite der Vereinbarung): für einen Vertrag, der auf Papier unterschrieben wurde. Ein Upload ersetzt einen gespeicherten Vertrag.
 - **Unterschriebenes Mandat hochladen** und **Mandat herunterladen** (Seite des Mandats, solange das unterschriebene Mandat fehlt).
 
@@ -157,6 +157,8 @@ Ein importiertes Mandat ist erst **aktiv, wenn der Scan hochgeladen ist** – vo
 Der Scan wird automatisch so abgelegt, wie wir es bisher gemacht haben: `HDE-VM-008_SEPA-Lastschriftmandat_<Organisation>_<Unterschriftsdatum>.pdf`.
 
 Einzelne Mitgliedschaften kannst du auch ohne Tabelle eintragen: im Admin unter *Vereinbarungen → hinzufügen*, das Mandat direkt darunter.
+
+Ein einzelnes bestehendes Mandat brauchst du nicht über den Admin einzutragen: Über **Papiermandat eintragen** auf der Seite der Vereinbarung gibst du Bankdaten, Scan und die bisherige Mandatsreferenz selbst ein. Eine Referenz, die schon ein anderes Mandat hat, wird abgelehnt. Auch hier gilt die Reihenfolge von oben: erst die alten Mandate mit ihren Referenzen, dann neue.
 
 ### Was danach passiert
 

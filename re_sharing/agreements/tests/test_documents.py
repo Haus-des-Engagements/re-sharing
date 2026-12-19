@@ -325,6 +325,39 @@ class MandatePreviewTest(TestCase):
         self.client.post(self.url, self.data)
         assert SepaMandate.objects.get().reference in text
 
+    def test_entered_reference_is_printed_and_saved(self):
+        self.data["reference"] = "OLD-0042"
+
+        response = self.client.post(self.url, self.data)
+
+        text = PdfReader(BytesIO(response.content)).pages[0].extract_text()
+        assert "Mandatsreferenz: OLD-0042" in text
+        assert not SepaMandate.objects.exists()
+
+        del self.data["preview"]
+        response = self.client.post(self.url, self.data)
+        mandate = SepaMandate.objects.get()
+        self.assertRedirects(response, mandate.get_absolute_url())
+        assert mandate.reference == "OLD-0042"
+
+    def test_reference_of_another_mandate_shows_an_error(self):
+        SepaMandateFactory(reference="OLD-0042")
+        del self.data["preview"]
+
+        response = self.client.post(self.url, {**self.data, "reference": "OLD-0042"})
+
+        assert response.status_code == HTTPStatus.OK
+        assert "A mandate with this reference already exists." in (
+            response.content.decode()
+        )
+        assert not self.agreement.mandates_of_agreement.exists()
+
+    def test_page_asks_for_the_reference(self):
+        page = self.client.get(self.url).content.decode()
+
+        assert 'name="reference"' in page
+        assert "Leave empty" in page
+
     def test_invalid_iban_shows_errors(self):
         response = self.client.post(self.url, {**self.data, "iban": "DE00123"})
 

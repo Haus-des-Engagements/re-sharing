@@ -3079,6 +3079,15 @@ msgstr "Lade das unterschriebene PDF hoch."
 msgid "This is not a valid BIC."
 msgstr "Das ist keine gültige BIC."
 
+msgid "For a mandate that already has a reference: enter it exactly as on the signed mandate. Leave empty for a new mandate, which gets the next free reference."
+msgstr "Für ein Mandat, das schon eine Referenz hat: Trage sie genau so ein, wie sie auf dem unterschriebenen Mandat steht. Lass das Feld leer für ein neues Mandat, es bekommt die nächste freie Referenz."
+
+msgid "A mandate reference consists of letters without accents, digits, spaces and the characters + ? / - : ( ) . , '"
+msgstr "Eine Mandatsreferenz besteht aus Buchstaben ohne Umlaute und Akzente, Ziffern, Leerzeichen und den Zeichen + ? / - : ( ) . , '"
+
+msgid "A mandate with this reference already exists."
+msgstr "Ein Mandat mit dieser Referenz gibt es schon."
+
 msgid "The end date must be after the start."
 msgstr "Das Enddatum muss nach dem Beginn liegen."
 

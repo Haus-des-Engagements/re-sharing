@@ -10,6 +10,7 @@ from re_sharing.agreements.forms import UploadSignedDocumentForm
 from re_sharing.agreements.iban import normalize_iban
 from re_sharing.agreements.iban import validate_iban
 from re_sharing.agreements.tests.factories import VALID_IBAN
+from re_sharing.agreements.tests.factories import SepaMandateFactory
 from re_sharing.agreements.tests.factories import pdf_file
 from re_sharing.agreements.tests.helpers import signing_data
 
@@ -89,6 +90,40 @@ class ManagerMandateFormTest(TestCase):
         )
 
         assert "signed_document" in form.errors
+
+    def test_reference_is_optional_and_asked_first(self):
+        form = ManagerMandateForm(data=self._data())
+
+        assert form.is_valid(), form.errors
+        assert form.cleaned_data["reference"] == ""
+        assert next(iter(form.fields)) == "reference"
+
+    def test_entered_reference_is_kept_without_surrounding_spaces(self):
+        form = ManagerMandateForm(data=self._data(reference="  2019/M-17 a  "))
+
+        assert form.is_valid(), form.errors
+        assert form.cleaned_data["reference"] == "2019/M-17 a"
+
+    def test_reference_of_another_mandate_rejected(self):
+        SepaMandateFactory(reference="OLD-0042")
+
+        for reference in ["OLD-0042", "old-0042"]:
+            form = ManagerMandateForm(data=self._data(reference=reference))
+
+            assert form.errors["reference"] == [
+                "A mandate with this reference already exists."
+            ]
+
+    def test_reference_with_characters_a_sepa_file_refuses(self):
+        for reference in ["OLD_0042", "Müller-1", "A&B", "#17"]:
+            form = ManagerMandateForm(data=self._data(reference=reference))
+
+            assert "reference" in form.errors, reference
+
+    def test_reference_longer_than_a_sepa_file_allows(self):
+        form = ManagerMandateForm(data=self._data(reference="A" * 36))
+
+        assert "reference" in form.errors
 
 
 class UploadSignedDocumentFormTest(TestCase):

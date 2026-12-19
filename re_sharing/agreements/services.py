@@ -75,9 +75,9 @@ def generate_collection_reference(collection: Collection) -> str:
 # =============================================================================
 
 
-def _new_mandate(agreement: Agreement, form) -> SepaMandate:
-    """The unsaved mandate with the bank data of a valid form and the
-    reference saving assigns."""
+def _new_mandate(agreement: Agreement, form, reference: str = "") -> SepaMandate:
+    """The unsaved mandate with the bank data of a valid form, and with
+    ``reference`` or else the next free one, which saving assigns."""
     if agreement.status not in (Agreement.Status.SUBMITTED, Agreement.Status.ACTIVE):
         msg = _("Mandates can only be added to submitted or active agreements.")
         raise AgreementError(msg)
@@ -91,7 +91,7 @@ def _new_mandate(agreement: Agreement, form) -> SepaMandate:
     data = form.cleaned_data
     return SepaMandate(
         agreement=agreement,
-        reference=generate_mandate_reference(),
+        reference=reference or generate_mandate_reference(),
         account_holder=data["account_holder"],
         iban=data["iban"],
         bic=data.get("bic", ""),
@@ -180,11 +180,12 @@ def sign_mandate(
 
 
 def manager_mandate_from_form(user, agreement: Agreement, form) -> SepaMandate:
-    """The unsaved mandate a manager's form describes, with the scan if it
-    has one. Used for saving and for the prefilled mandate to print."""
+    """The unsaved mandate a manager's form describes, with the reference
+    and the scan if it has them. Used for saving and for the prefilled
+    mandate to print."""
     if not manager_can_manage_agreement(user, agreement):
         raise PermissionDenied
-    mandate = _new_mandate(agreement, form)
+    mandate = _new_mandate(agreement, form, form.cleaned_data.get("reference", ""))
     mandate.signed_document = form.cleaned_data.get("signed_document") or None
     mandate.signed_on = form.cleaned_data.get("signed_on")
     return mandate
@@ -192,8 +193,18 @@ def manager_mandate_from_form(user, agreement: Agreement, form) -> SepaMandate:
 
 def manager_create_mandate(user, agreement: Agreement, form) -> SepaMandate:
     """A manager enters a mandate that is signed on paper: with the scan, or
-    with the bank data first and the scan later."""
-    return _save_new_mandate(user, manager_mandate_from_form(user, agreement, form))
+    with the bank data first and the scan later. A mandate that exists on
+    paper keeps the reference the manager enters."""
+    mandate = manager_mandate_from_form(user, agreement, form)
+    if not form.cleaned_data.get("reference"):
+        return _save_new_mandate(user, mandate)
+    try:
+        return _save_mandate(user, mandate)
+    except IntegrityError as error:
+        # Taken since the form was checked. An entered reference is the one
+        # on the paper, so no other is assigned in its place.
+        msg = _("A mandate with this reference already exists.")
+        raise AgreementError(msg) from error
 
 
 def upload_signed_mandate(user, mandate: SepaMandate, form) -> SepaMandate:

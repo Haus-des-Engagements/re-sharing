@@ -15,8 +15,11 @@ from .iban import normalize_iban
 from .iban import validate_iban
 from .models import SIGNING_PLACE_MAX_LENGTH
 from .models import Agreement
+from .models import SepaMandate
 
 BIC_PATTERN = re.compile(r"^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$")
+# What a SEPA file accepts as mandate identification.
+MANDATE_REFERENCE_PATTERN = re.compile(r"[A-Za-z0-9+?/:().,' -]+")
 DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 SMALLEST_AMOUNT = Decimal("0.01")
 
@@ -95,7 +98,39 @@ class MandateForm(MemberSigningFields, MandateDataForm):
 
 class ManagerMandateForm(SignedUploadFields, MandateDataForm):
     """A manager enters a mandate that is signed on paper, with the scan or
-    before it exists."""
+    before it exists. A mandate that was signed before it is entered keeps
+    the reference it was signed with."""
+
+    reference = forms.CharField(
+        label=_("Mandate reference"),
+        max_length=SepaMandate._meta.get_field("reference").max_length,  # noqa: SLF001
+        required=False,
+        help_text=_(
+            "For a mandate that already has a reference: enter it exactly as on "
+            "the signed mandate. Leave empty for a new mandate, which gets the "
+            "next free reference."
+        ),
+    )
+
+    field_order = ["reference"]
+
+    def clean_reference(self):
+        reference = self.cleaned_data.get("reference", "")
+        if not reference:
+            return reference
+        if not MANDATE_REFERENCE_PATTERN.fullmatch(reference):
+            raise forms.ValidationError(
+                _(
+                    "A mandate reference consists of letters without accents, "
+                    "digits, spaces and the characters + ? / - : ( ) . , '"
+                )
+            )
+        # Banks compare mandate references without regard to case.
+        if SepaMandate.objects.filter(reference__iexact=reference).exists():
+            raise forms.ValidationError(
+                _("A mandate with this reference already exists.")
+            )
+        return reference
 
 
 class RevokeMandateForm(forms.Form):

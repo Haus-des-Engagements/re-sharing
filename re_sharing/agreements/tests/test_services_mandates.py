@@ -35,21 +35,27 @@ from re_sharing.agreements.tests.helpers import signing_data
 from re_sharing.organizations.tests.factories import OrganizationGroupFactory
 
 
-def _signed_mandate_form():
+def _signed_mandate_form(**posted):
     """The mandate form of a member: bank data and the signature."""
     data = {
         "account_holder": "Example e.V.",
         "iban": VALID_IBAN,
         **signing_data(),
+        **posted,
     }
     form = MandateForm(data=data, signing_for="Example e.V.")
     assert form.is_valid(), form.errors
     return form
 
 
-def _mandate_form(with_pdf=False):  # noqa: FBT002
-    """The mandate form of a manager: bank data, with or without a scan."""
-    data = {"account_holder": "Example e.V.", "iban": VALID_IBAN}
+def _mandate_form(with_pdf=False, reference=""):  # noqa: FBT002
+    """The mandate form of a manager: bank data, with or without a scan and
+    an entered reference."""
+    data = {
+        "account_holder": "Example e.V.",
+        "iban": VALID_IBAN,
+        "reference": reference,
+    }
     files = {}
     if with_pdf:
         data["signed_on"] = "2027-02-01"
@@ -93,6 +99,54 @@ class ReferenceTest(TestCase):
 
         mandate.refresh_from_db()
         assert mandate.reference == "RS-VM-002"
+
+    def test_manager_enters_the_reference(self):
+        mandate = manager_create_mandate(
+            make_manager(), AgreementFactory(), _mandate_form(reference="OLD-0042")
+        )
+
+        mandate.refresh_from_db()
+        assert mandate.reference == "OLD-0042"
+
+    def test_entered_reference_is_not_replaced_by_a_generated_one(self):
+        with patch(
+            "re_sharing.agreements.services.generate_mandate_reference"
+        ) as generate:
+            manager_create_mandate(
+                make_manager(), AgreementFactory(), _mandate_form(reference="OLD-0042")
+            )
+
+        generate.assert_not_called()
+
+    def test_numbering_continues_after_an_entered_reference(self):
+        manager_create_mandate(
+            make_manager(), AgreementFactory(), _mandate_form(reference="RS-VM-050")
+        )
+
+        mandate = manager_create_mandate(
+            make_manager(), AgreementFactory(), _mandate_form()
+        )
+
+        assert mandate.reference == "RS-VM-051"
+
+    def test_entered_reference_taken_in_the_meantime_is_refused(self):
+        agreement = AgreementFactory()
+        form = _mandate_form(reference="OLD-0042")
+        SepaMandateFactory(reference="OLD-0042")
+
+        with pytest.raises(AgreementError, match="already exists"):
+            manager_create_mandate(make_manager(), agreement, form)
+
+        assert not agreement.mandates_of_agreement.exists()
+
+    def test_member_cannot_choose_the_reference(self):
+        agreement = AgreementFactory()
+        form = _signed_mandate_form(reference="OLD-0042")
+
+        mandate = create_mandate(make_admin(agreement.organization), agreement, form)
+
+        assert "reference" not in form.fields
+        assert mandate.reference == "RS-VM-001"
 
     def test_collection_reference(self):
         collection = CollectionFactory()
