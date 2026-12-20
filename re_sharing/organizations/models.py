@@ -87,6 +87,16 @@ class OrganizationGroup(TimeStampedModel):
             "organizations belong to this group, under the name of the group."
         ),
     )
+    exclude_from_public_api = BooleanField(
+        _("Exclude from the public API"),
+        default=False,
+        help_text=_(
+            "If checked, the public API leaves out the organizations of this "
+            "group, even when they belong to other groups as well, and the group "
+            "itself. The public list of organizations on this website is not "
+            "affected."
+        ),
+    )
     can_borrow_equipment = BooleanField(
         _("Can borrow equipment"),
         default=False,

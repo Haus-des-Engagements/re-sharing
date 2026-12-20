@@ -112,9 +112,15 @@ class OrganizationGroupAdmin(ImportExportMixin, admin.ModelAdmin):
         "free_bookings_valid_from",
         "can_borrow_equipment",
         "is_public",
+        "exclude_from_public_api",
     ]
     search_fields = ["id", "name"]
-    list_filter = ["name", "can_borrow_equipment", "is_public"]
+    list_filter = [
+        "name",
+        "can_borrow_equipment",
+        "is_public",
+        "exclude_from_public_api",
+    ]
     ordering = ["-id"]
 
 

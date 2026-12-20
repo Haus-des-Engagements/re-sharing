@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from .models import Organization
-from .selectors import get_public_organization_groups
+from .selectors import get_public_api_organization_groups
 from .selectors import get_public_organizations
 
 API_VERSION = 1
@@ -55,7 +55,7 @@ def list_public_organizations_api(request: HttpRequest) -> JsonResponse:
             ],
             "groups": [
                 {"slug": group.slug, "name": group.name}
-                for group in get_public_organization_groups()
+                for group in get_public_api_organization_groups()
             ],
             "organizations": organizations,
         }

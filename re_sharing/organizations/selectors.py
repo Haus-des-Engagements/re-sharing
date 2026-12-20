@@ -303,13 +303,20 @@ def with_public_groups(organizations: QuerySet[Organization]) -> QuerySet[Organi
     )
 
 
+def get_public_api_organization_groups() -> QuerySet[OrganizationGroup]:
+    """The public groups that the public API may name, by name."""
+    return get_public_organization_groups().filter(exclude_from_public_api=False)
+
+
 def get_public_organizations() -> QuerySet[Organization]:
     """
-    The organizations published to the outside: confirmed and public, with
-    their public groups in ``public_groups``.
+    The organizations published to the outside: confirmed, public and in no
+    group that is excluded from the public API, with their public groups in
+    ``public_groups``.
     """
+    excluded_groups = OrganizationGroup.objects.filter(exclude_from_public_api=True)
     return with_public_groups(
         Organization.objects.filter(
             status=Organization.Status.CONFIRMED, is_public=True
-        )
+        ).exclude(organization_groups__in=excluded_groups)
     )

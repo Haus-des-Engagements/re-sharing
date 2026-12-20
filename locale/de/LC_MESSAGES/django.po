@@ -689,6 +689,18 @@ msgstr ""
 "Wenn ausgewählt, zeigt die öffentliche Liste der Organisationen unter dem "
 "Namen der Gruppe, welche Organisationen dazugehören."
 
+msgid "Exclude from the public API"
+msgstr "Von der öffentlichen API ausschließen"
+
+msgid ""
+"If checked, the public API leaves out the organizations of this group, even "
+"when they belong to other groups as well, and the group itself. The public "
+"list of organizations on this website is not affected."
+msgstr ""
+"Wenn ausgewählt, lässt die öffentliche API die Organisationen dieser Gruppe "
+"aus, auch wenn sie weiteren Gruppen angehören, ebenso die Gruppe selbst. Die "
+"öffentliche Liste der Organisationen auf dieser Webseite bleibt unverändert."
+
 msgid "Show on organization creation"
 msgstr "Feld beim anlegen einer Organisation anzeigen"
 

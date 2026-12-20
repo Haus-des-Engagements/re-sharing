@@ -449,6 +449,15 @@ msgid ""
 "belong to this group, under the name of the group."
 msgstr "Si coché, la liste publique des organisations indique, sous le nom du groupe, quelles organisations en font partie."
 
+msgid "Exclude from the public API"
+msgstr "Exclure de l'API publique"
+
+msgid ""
+"If checked, the public API leaves out the organizations of this group, even "
+"when they belong to other groups as well, and the group itself. The public "
+"list of organizations on this website is not affected."
+msgstr "Si coché, l'API publique omet les organisations de ce groupe, même si elles appartiennent aussi à d'autres groupes, ainsi que le groupe lui-même. La liste publique des organisations sur ce site n'est pas concernée."
+
 msgid "Show on organization creation"
 msgstr "Afficher lors de la création d'une organisation"
 

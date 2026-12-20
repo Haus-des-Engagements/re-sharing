@@ -64,6 +64,17 @@ class TestListOrganizationView(TestCase):
         self.assertContains(response, "Members")
         self.assertNotContains(response, "Internal")
 
+    def test_lists_organizations_of_a_group_excluded_from_the_api(self):
+        group = OrganizationGroupFactory(
+            name="Tenants", is_public=True, exclude_from_public_api=True
+        )
+        self.organization1.organization_groups.set([group])
+
+        response = self.client.get(self.list_organizations_url)
+
+        assert self.organization1 in response.context["organizations"]
+        self.assertContains(response, "Tenants")
+
     def test_shows_public_groups_on_hx_request(self):
         public_group = OrganizationGroupFactory(name="Members", is_public=True)
         self.organization1.organization_groups.set([public_group])

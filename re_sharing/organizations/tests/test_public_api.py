@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from re_sharing.organizations.models import Organization
+from re_sharing.organizations.selectors import get_public_api_organization_groups
 from re_sharing.organizations.selectors import get_public_organization_groups
 from re_sharing.organizations.selectors import get_public_organizations
 from re_sharing.organizations.tests.factories import OrganizationFactory
@@ -23,6 +24,11 @@ class TestOrganizationGroupIsPublic(TestCase):
 
         assert group.is_public is False
 
+    def test_group_is_not_excluded_from_the_public_api_by_default(self):
+        group = OrganizationGroupFactory()
+
+        assert group.exclude_from_public_api is False
+
 
 class TestGetPublicOrganizationGroups(TestCase):
     def test_returns_only_public_groups_ordered_by_name(self):
@@ -31,6 +37,17 @@ class TestGetPublicOrganizationGroups(TestCase):
         OrganizationGroupFactory(name="Internal", is_public=False)
 
         assert list(get_public_organization_groups()) == [co_workers, members]
+
+
+class TestGetPublicApiOrganizationGroups(TestCase):
+    def test_leaves_out_public_groups_excluded_from_the_api(self):
+        members = OrganizationGroupFactory(name="Members", is_public=True)
+        OrganizationGroupFactory(
+            name="Tenants", is_public=True, exclude_from_public_api=True
+        )
+        OrganizationGroupFactory(name="Internal", is_public=False)
+
+        assert list(get_public_api_organization_groups()) == [members]
 
 
 class TestGetPublicOrganizations(TestCase):
@@ -58,6 +75,24 @@ class TestGetPublicOrganizations(TestCase):
             OrganizationFactory(status=status, is_public=True)
 
         assert list(get_public_organizations()) == []
+
+    def test_excludes_organizations_of_a_group_excluded_from_the_api(self):
+        excluded_group = OrganizationGroupFactory(exclude_from_public_api=True)
+        other_group = OrganizationGroupFactory()
+        listed = OrganizationFactory(
+            name="Listed", status=Organization.Status.CONFIRMED, is_public=True
+        )
+        listed.organization_groups.set([other_group])
+        only_excluded = OrganizationFactory(
+            name="Only excluded", status=Organization.Status.CONFIRMED, is_public=True
+        )
+        only_excluded.organization_groups.set([excluded_group])
+        also_excluded = OrganizationFactory(
+            name="Also excluded", status=Organization.Status.CONFIRMED, is_public=True
+        )
+        also_excluded.organization_groups.set([other_group, excluded_group])
+
+        assert list(get_public_organizations()) == [listed]
 
     def test_public_groups_holds_only_the_public_groups(self):
         organization = OrganizationFactory(
@@ -175,6 +210,21 @@ class TestPublicOrganizationsApiView(TestCase):
     def test_groups_list_only_public_groups(self):
         data = self.client.get(self.url).json()
 
+        assert data["groups"] == [{"slug": self.members.slug, "name": "Members"}]
+
+    def test_leaves_out_organizations_of_a_group_excluded_from_the_api(self):
+        tenants = OrganizationGroupFactory(
+            name="Tenants", is_public=True, exclude_from_public_api=True
+        )
+        tenant = OrganizationFactory(
+            status=Organization.Status.CONFIRMED, is_public=True
+        )
+        tenant.organization_groups.set([self.members, tenants])
+
+        data = self.client.get(self.url).json()
+
+        assert data["count"] == 1
+        assert [o["slug"] for o in data["organizations"]] == [self.organization.slug]
         assert data["groups"] == [{"slug": self.members.slug, "name": "Members"}]
 
     def test_allows_cross_origin_requests(self):
