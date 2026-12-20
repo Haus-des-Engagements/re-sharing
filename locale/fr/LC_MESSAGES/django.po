@@ -350,9 +350,9 @@ msgid "This organization may be listed publicly on this website."
 msgstr "Cette organisation peut être répertoriée publiquement sur ce site web."
 
 msgid ""
-"Only organization name, description, city, website and area of activity will "
-"be displayed."
-msgstr "Seuls le nom de l'organisation, la description, la ville, le site web et le domaine d'activité seront affichés."
+"Only organization name, description, city, website, area of activity and, "
+"for some groups, the affiliation will be displayed."
+msgstr "Seuls le nom de l'organisation, la description, la ville, le site web, le domaine d'activité et, pour certains groupes, l'affiliation seront affichés."
 
 msgid "E-Mail address of the organization"
 msgstr "Adresse e-mail de l'organisation"
@@ -440,6 +440,14 @@ msgstr "Nom"
 
 msgid "Auto confirmed resources"
 msgstr "Ressources confirmées automatiquement"
+
+msgid "Membership is publicly visible"
+msgstr "L'appartenance est visible publiquement"
+
+msgid ""
+"If checked, the public list of organizations shows which organizations "
+"belong to this group, under the name of the group."
+msgstr "Si coché, la liste publique des organisations indique, sous le nom du groupe, quelles organisations en font partie."
 
 msgid "Show on organization creation"
 msgstr "Afficher lors de la création d'une organisation"
@@ -587,8 +595,8 @@ msgstr "Les informations de l'organisation sont publiquement visibles"
 
 msgid ""
 "If checked, we'll show the following information to others: name, "
-"description, city, website, area of activity"
-msgstr "Si coché, nous afficherons les informations suivantes aux autres : nom, description, ville, site web, domaine d'activité"
+"description, city, website, area of activity, affiliation to public groups"
+msgstr "Si coché, nous afficherons les informations suivantes aux autres : nom, description, ville, site web, domaine d'activité, affiliation aux groupes publics"
 
 msgid "Approval of values"
 msgstr "Approbation des valeurs"

@@ -13,6 +13,7 @@ from datetime import time
 
 from django.db.models import Count
 from django.db.models import DecimalField
+from django.db.models import Prefetch
 from django.db.models import Q
 from django.db.models import QuerySet
 from django.db.models import Sum
@@ -280,4 +281,35 @@ def get_limited_organizations() -> QuerySet[Organization]:
         .exclude(organization_groups__in=unlimited_groups)
         .distinct()
         .order_by("name")
+    )
+
+
+def get_public_organization_groups() -> QuerySet[OrganizationGroup]:
+    """The groups whose membership may be shown publicly, by name."""
+    return OrganizationGroup.objects.filter(is_public=True).order_by("name")
+
+
+def with_public_groups(organizations: QuerySet[Organization]) -> QuerySet[Organization]:
+    """
+    Load the public groups of every organization into ``public_groups``, a
+    list ordered by name, with one extra query for the whole queryset.
+    """
+    return organizations.prefetch_related(
+        Prefetch(
+            "organization_groups",
+            queryset=get_public_organization_groups(),
+            to_attr="public_groups",
+        )
+    )
+
+
+def get_public_organizations() -> QuerySet[Organization]:
+    """
+    The organizations published to the outside: confirmed and public, with
+    their public groups in ``public_groups``.
+    """
+    return with_public_groups(
+        Organization.objects.filter(
+            status=Organization.Status.CONFIRMED, is_public=True
+        )
     )

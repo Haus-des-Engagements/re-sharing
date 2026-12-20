@@ -79,6 +79,14 @@ class OrganizationGroup(TimeStampedModel):
         blank=True,
     )
     default_group = BooleanField(_("Group activated by default"), default=False)
+    is_public = BooleanField(
+        _("Membership is publicly visible"),
+        default=False,
+        help_text=_(
+            "If checked, the public list of organizations shows which "
+            "organizations belong to this group, under the name of the group."
+        ),
+    )
     can_borrow_equipment = BooleanField(
         _("Can borrow equipment"),
         default=False,
@@ -248,7 +256,8 @@ class Organization(TimeStampedModel):
         default=True,
         help_text=_(
             "If checked, we'll show the following information to others: name, "
-            "description, city, website, area of activity"
+            "description, city, website, area of activity, affiliation to public "
+            "groups"
         ),
     )
     show_bookings_on_info_screens = BooleanField(

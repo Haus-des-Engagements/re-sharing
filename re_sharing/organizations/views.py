@@ -86,6 +86,7 @@ def show_organization_view(request, organization):
     can_apply = organization.status == Organization.Status.CONFIRMED and is_member
     context = {
         "organization": organization,
+        "public_groups": organization.organization_groups.filter(is_public=True),
         "permitted_users": permitted_users,
         "is_admin": is_admin,
         "show_agreements": show_agreements,

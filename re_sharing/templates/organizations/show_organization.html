@@ -159,6 +159,14 @@
                   </svg>
                   {{ organization.get_area_of_activity_display }}
                 </li>
+                {% if public_groups %}
+                  <li class="list-group-item">
+                    <svg class="fs-4 me-1" width="1em" height="1em">
+                      <use href="#bi-people" />
+                    </svg>
+                    {% for group in public_groups %}<span class="badge text-bg-secondary me-1">{{ group.name }}</span>{% endfor %}
+                  </li>
+                {% endif %}
               </ul>
             </div>
           </div>

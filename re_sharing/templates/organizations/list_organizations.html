@@ -52,6 +52,9 @@
               <a class="card-title"
                  href="{% url 'organizations:show-organization' organization=organization.slug %}">{{ organization.name }}
               </a>
+              {% for group in organization.public_groups %}
+                <span class="badge text-bg-secondary ms-1">{{ group.name }}</span>
+              {% endfor %}
             </div>
           </div>
         </div>

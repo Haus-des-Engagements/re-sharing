@@ -10,6 +10,7 @@ from django.views.generic import TemplateView
 
 from re_sharing.dashboards.views import home_view
 from re_sharing.lending.decorators import lending_enabled_required
+from re_sharing.organizations.apis import list_public_organizations_api
 
 urlpatterns = [
     path("", home_view, name="home"),
@@ -49,6 +50,11 @@ urlpatterns = [
     path(
         "organizations/",
         include("re_sharing.organizations.urls", namespace="organizations"),
+    ),
+    path(
+        "api/v1/organizations/",
+        list_public_organizations_api,
+        name="api-list-organizations",
     ),
     path("tinymce/", include("tinymce.urls")),
     path("dashboard/", include("re_sharing.dashboards.urls", namespace="dashboards")),

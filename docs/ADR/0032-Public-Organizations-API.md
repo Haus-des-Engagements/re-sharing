@@ -1,0 +1,37 @@
+# 32. Public organizations API
+
+Date: 2026-12-20
+
+## Status
+
+Accepted
+
+## Context
+
+Organizations decide with `is_public` whether name, description, city, website and area of activity are shown to everybody. Other websites want to show the same list, and they also want to show which organizations belong to certain groups, for example the members of the association behind the house.
+
+Until now the application had no machine-readable interface: everything was an HTML page. Most organization groups exist for internal reasons (pricing, auto-confirmation, lending), so their names and memberships are not meant for the public.
+
+## Decision
+
+**Groups opt in to being public.** An organization group gets a boolean `is_public`, default false, editable in the admin. Only the name and slug of a public group, and the membership of public organizations in it, are shown. `with_public_groups()` in `organizations/selectors.py` is the one place that loads them; the public list, the public card on the organization page and the API all use it or the same filter.
+
+**One read-only JSON endpoint**, `GET /api/v1/organizations/`, without authentication. It returns every organization that is confirmed and public in one response:
+
+- an envelope with `version`, `generated_at`, `count`,
+- `areas` and `groups`: slug and display name of every area of activity and every public group, so a client can build filters and labels,
+- `organizations`: `id`, `slug`, `name`, `description`, `city`, `area`, `groups`, `website`, `profile_url`, `updated_at`.
+
+`area` is a list although an organization has one area today, so a second area later does not break clients. Area slugs come from the enum member name (`SCHOOL_NURSERY` becomes `school-nursery`); they do not change with the language or with a reworded label.
+
+**Plain Django, no API framework.** The view lives in `organizations/apis.py` and builds the response with `JsonResponse`. One endpoint with a fixed shape does not justify a new dependency. The version is in the path and in the payload; an incompatible change gets a new path.
+
+**Open to every origin.** The response carries `Access-Control-Allow-Origin: *`. It does not depend on cookies or credentials and contains only public data, so a browser on any website may read it.
+
+## Consequences
+
+- Nothing changes on deployment: every group starts as not public, and the list looks as before until a group is switched on.
+- Switching a group on publishes the membership of organizations that agreed to be public before group membership was part of that agreement. The wording of the consent in the organization form now names it; whoever switches a group on has to judge whether the existing organizations need to be told.
+- The endpoint has no pagination and no caching. With a few hundred organizations the response takes three queries; a larger installation would need both.
+- The API lists confirmed organizations only. The HTML list still shows every public organization whatever its status; that was not changed here.
+- A second endpoint, authentication or write access would be the point to reconsider an API framework.

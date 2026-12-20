@@ -22,6 +22,7 @@ from re_sharing.organizations.models import Organization
 from re_sharing.organizations.models import OrganizationMessage
 from re_sharing.organizations.tests.factories import BookingPermissionFactory
 from re_sharing.organizations.tests.factories import OrganizationFactory
+from re_sharing.organizations.tests.factories import OrganizationGroupFactory
 from re_sharing.organizations.tests.factories import OrganizationMessageFactory
 from re_sharing.organizations.views import list_organizations_view
 from re_sharing.resources.models import Resource
@@ -53,6 +54,36 @@ class TestListOrganizationView(TestCase):
         response = list_organizations_view(request)
         assert response.status_code == HTTPStatus.OK
 
+    def test_shows_public_groups_of_an_organization(self):
+        public_group = OrganizationGroupFactory(name="Members", is_public=True)
+        internal_group = OrganizationGroupFactory(name="Internal", is_public=False)
+        self.organization1.organization_groups.set([public_group, internal_group])
+
+        response = self.client.get(self.list_organizations_url)
+
+        self.assertContains(response, "Members")
+        self.assertNotContains(response, "Internal")
+
+    def test_shows_public_groups_on_hx_request(self):
+        public_group = OrganizationGroupFactory(name="Members", is_public=True)
+        self.organization1.organization_groups.set([public_group])
+
+        response = self.client.get(
+            self.list_organizations_url, headers={"hx-request": "true"}
+        )
+
+        self.assertContains(response, "Members")
+
+    def test_number_of_queries_does_not_grow_with_organizations(self):
+        public_group = OrganizationGroupFactory(name="Members", is_public=True)
+        self.organization1.organization_groups.set([public_group])
+        self.organization2.organization_groups.set([public_group])
+
+        # organizations, their public groups and the savepoint of the
+        # request's transaction
+        with self.assertNumQueries(4):
+            self.client.get(self.list_organizations_url, headers={"hx-request": "true"})
+
 
 class TestShowOrganizationView(TestCase):
     def setUp(self):
@@ -67,6 +98,17 @@ class TestShowOrganizationView(TestCase):
         response = self.client.get(self.show_organization_url)
         assert response.status_code == HTTPStatus.OK
         self.assertTemplateUsed(response, "organizations/show_organization.html")
+
+    def test_public_card_shows_only_public_groups(self):
+        public_group = OrganizationGroupFactory(name="Members", is_public=True)
+        internal_group = OrganizationGroupFactory(name="Internal", is_public=False)
+        self.organization.organization_groups.set([public_group, internal_group])
+
+        response = self.client.get(self.show_organization_url)
+
+        assert list(response.context["public_groups"]) == [public_group]
+        self.assertContains(response, "Members")
+        self.assertNotContains(response, "Internal")
 
 
 class TestDeleteOrganizationView(TestCase):

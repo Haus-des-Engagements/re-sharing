@@ -71,8 +71,8 @@ class OrganizationForm(forms.ModelForm):
     is_public = forms.BooleanField(
         label=_("This organization may be listed publicly on this website."),
         help_text=_(
-            "Only organization name, description, city, website and area of activity "
-            "will be displayed."
+            "Only organization name, description, city, website, area of activity "
+            "and, for some groups, the affiliation will be displayed."
         ),
         required=False,
     )

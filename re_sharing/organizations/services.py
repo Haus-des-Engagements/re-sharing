@@ -16,6 +16,7 @@ from .models import BookingPermission
 from .models import Organization
 from .models import OrganizationGroup
 from .models import OrganizationMessage
+from .selectors import with_public_groups
 
 
 class InvalidOrganizationOperationError(Exception):
@@ -28,10 +29,8 @@ def filter_organizations(organization_name):
     organizations = Organization.objects.filter(is_public=True)
 
     if organization_name:
-        organizations = organizations.filter(name__icontains=organization_name).filter(
-            is_public=True
-        )
-    return organizations
+        organizations = organizations.filter(name__icontains=organization_name)
+    return with_public_groups(organizations)
 
 
 def show_organization(user, organization_slug):
