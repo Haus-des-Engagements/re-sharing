@@ -31,6 +31,8 @@ The decisions are recorded in [ADR 32](../../../docs/ADR/0032-Public-Organizatio
 
 **Confirmed organizations only in the API.** Pending, rejected and deactivated organizations are not handed to other websites. The HTML list is left as it is.
 
+**A group can keep its organizations out of the API.** `OrganizationGroup.exclude_from_public_api`, default false. `get_public_organizations` excludes every organization in at least one such group, with a subquery, so the number of queries stays the same; `get_public_api_organization_groups` leaves the group out of the `groups` list. The HTML list ignores the switch: there the organization chose to be shown, while the API decides what other websites present. Alternatives considered: a switch that includes (every new group would need it set before its organizations appear) and a query parameter for the caller (the decision belongs to staff, not to the client).
+
 **Open to every origin.** `Access-Control-Allow-Origin: *`; the response does not depend on cookies and holds only public data.
 
 ## Risks / Trade-offs
@@ -38,6 +40,7 @@ The decisions are recorded in [ADR 32](../../../docs/ADR/0032-Public-Organizatio
 - [Membership becomes public for organizations that consented before it was part of the wording] → The switch is off by default, the consent text is updated, and the ADR tells whoever switches a group on to judge whether organizations need to be told.
 - [Response grows with the number of organizations; no pagination or caching] → Three queries regardless of size; acceptable for a few hundred organizations. Revisit with a cache header first.
 - [API and HTML list differ in the status filter] → Documented as a non-goal; aligning the list is a separate decision.
+- [An organization in an excluded group vanishes from the API although it is in a listed group too] → Intended and stated in the help text of the switch; exclusion wins.
 - [Group names are shown as entered in the admin] → Staff name public groups for the public before switching them on.
 
 ## Migration Plan

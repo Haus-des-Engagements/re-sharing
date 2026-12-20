@@ -36,7 +36,7 @@ The public list of organizations SHALL show, next to the name of every organizat
 
 ### Requirement: Public API lists public organizations
 
-The system SHALL offer `GET /api/v1/organizations/` without authentication. The response SHALL be JSON and SHALL contain every organization that is confirmed and public, ordered by name without regard to case, and no other organization. Requests with another method SHALL be refused.
+The system SHALL offer `GET /api/v1/organizations/` without authentication. The response SHALL be JSON and SHALL contain every organization that is confirmed, public and in no group excluded from the public API, ordered by name without regard to case, and no other organization. Requests with another method SHALL be refused.
 
 #### Scenario: Anonymous request
 
@@ -57,6 +57,35 @@ The system SHALL offer `GET /api/v1/organizations/` without authentication. The 
 
 - **WHEN** a client sends `POST /api/v1/organizations/`
 - **THEN** the response has status 405
+
+### Requirement: Groups can be excluded from the public API
+
+An organization group SHALL have a switch that excludes it from the public API. The switch SHALL be off for new and existing groups and SHALL be editable in the admin. The public API SHALL leave out every organization that belongs to at least one excluded group, whatever other groups it belongs to, and SHALL NOT list an excluded group in `groups`. The switch SHALL NOT change the public list of organizations or the organization page.
+
+#### Scenario: Groups start as not excluded
+
+- **WHEN** an organization group is created without setting the switch
+- **THEN** its organizations are not excluded from the public API
+
+#### Scenario: Organization of an excluded group
+
+- **WHEN** a confirmed public organization belongs only to a group that is excluded from the public API
+- **THEN** it is not in the response
+
+#### Scenario: Exclusion wins over other groups
+
+- **WHEN** a confirmed public organization belongs to the public group `Members` and to a group that is excluded from the public API
+- **THEN** it is not in the response
+
+#### Scenario: Excluded public group is not named
+
+- **WHEN** a group is public and excluded from the public API
+- **THEN** `groups` in the response has no entry for it
+
+#### Scenario: Public list is unchanged
+
+- **WHEN** a public organization belongs to a public group that is excluded from the public API
+- **THEN** the public list of organizations shows the organization with that group
 
 ### Requirement: Shape of the public API response
 
