@@ -18,4 +18,4 @@
 
 - [x] 4.1 Name the affiliation to public groups in the consent texts of the organization form and model; update the German and French translations
 - [x] 4.2 Record the decisions in ADR 32
-- [ ] 4.3 Run the full test suite with coverage; run pre-commit on all changed files and fix all errors
+- [x] 4.3 Run the full test suite with coverage; run pre-commit on all changed files and fix all errors
