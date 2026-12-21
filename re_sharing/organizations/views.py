@@ -34,13 +34,15 @@ from .models import EmailTemplate
 from .models import Organization
 from .models import OrganizationGroup
 from .models import OrganizationMessage
+from .selectors import get_listed_organization_cities
+from .selectors import get_listed_organizations
+from .selectors import get_public_organization_groups
 from .services import add_user_to_organization
 from .services import cancel_booking_permission
 from .services import confirm_booking_permission
 from .services import create_organization
 from .services import create_organizationmessage
 from .services import demote_user_to_booker
-from .services import filter_organizations
 from .services import manager_activate_organization
 from .services import manager_cancel_organization
 from .services import manager_confirm_organization
@@ -54,15 +56,37 @@ from .services import user_has_admin_bookingpermission
 
 
 def list_organizations_view(request):
-    organization_name = request.GET.get("organization_name")
-    organizations = filter_organizations(organization_name)
+    name = request.GET.get("name", "").strip()
+    area = Organization.ActivityArea.from_slug(request.GET.get("area", ""))
+    city = request.GET.get("city", "").strip()
+    # Only public groups filter: other groups must not be found out this way.
+    groups = list(get_public_organization_groups())
+    group_slugs = set(request.GET.getlist("group"))
+    selected_groups = [group for group in groups if group.slug in group_slugs]
 
-    context = {"organizations": organizations}
+    organizations = get_listed_organizations(
+        name=name, area=area, city=city, groups=selected_groups
+    )
     if request.headers.get("HX-Request"):
         return render(
-            request, "organizations/list_organizations.html#organization-list", context
+            request,
+            "organizations/list_organizations.html#organization-list",
+            {"organizations": organizations},
         )
 
+    cities = get_listed_organization_cities()
+    context = {
+        "organizations": organizations,
+        "areas": list(Organization.ActivityArea),
+        "cities": cities,
+        "groups": groups,
+        "selected_name": name,
+        "selected_area": area.slug if area else "",
+        "selected_city": next(
+            (option for option in cities if option.casefold() == city.casefold()), ""
+        ),
+        "selected_group_slugs": [group.slug for group in selected_groups],
+    }
     return render(request, "organizations/list_organizations.html", context)
 
 

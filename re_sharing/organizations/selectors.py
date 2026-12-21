@@ -7,6 +7,7 @@ Following HackSoft Django styleguide:
 - Pure data access layer
 """
 
+from collections.abc import Iterable
 from datetime import date
 from datetime import datetime
 from datetime import time
@@ -303,6 +304,54 @@ def with_public_groups(organizations: QuerySet[Organization]) -> QuerySet[Organi
     )
 
 
+def _listed_organizations() -> QuerySet[Organization]:
+    """The organizations shown to the public: confirmed and public."""
+    return Organization.objects.filter(
+        status=Organization.Status.CONFIRMED, is_public=True
+    )
+
+
+def get_listed_organizations(
+    *,
+    name: str = "",
+    area: Organization.ActivityArea | None = None,
+    city: str = "",
+    groups: Iterable[OrganizationGroup] = (),
+) -> QuerySet[Organization]:
+    """
+    The organizations on the public list, with their public groups in
+    ``public_groups``. Every given filter narrows the list: part of the name,
+    the area of activity, the city, and membership in each of ``groups``.
+    """
+    organizations = _listed_organizations()
+    if name:
+        organizations = organizations.filter(name__icontains=name)
+    if area is not None:
+        organizations = organizations.filter(area_of_activity=area)
+    if city:
+        organizations = organizations.filter(city__iexact=city)
+    for group in groups:
+        organizations = organizations.filter(organization_groups=group)
+    return with_public_groups(organizations)
+
+
+def get_listed_organization_cities() -> list[str]:
+    """
+    The cities of the organizations on the public list, each once whatever
+    its spelling in upper and lower case, in alphabetical order.
+    """
+    cities = (
+        _listed_organizations()
+        .exclude(city="")
+        .values_list("city", flat=True)
+        .distinct()
+    )
+    unique = {}
+    for city in sorted(cities):
+        unique.setdefault(city.strip().casefold(), city.strip())
+    return sorted(unique.values(), key=str.casefold)
+
+
 def get_public_api_organization_groups() -> QuerySet[OrganizationGroup]:
     """The public groups that the public API may name, by name."""
     return get_public_organization_groups().filter(exclude_from_public_api=False)
@@ -310,13 +359,11 @@ def get_public_api_organization_groups() -> QuerySet[OrganizationGroup]:
 
 def get_public_organizations() -> QuerySet[Organization]:
     """
-    The organizations published to the outside: confirmed, public and in no
-    group that is excluded from the public API, with their public groups in
+    The organizations in the public API: those on the public list that are
+    in no group excluded from the public API, with their public groups in
     ``public_groups``.
     """
     excluded_groups = OrganizationGroup.objects.filter(exclude_from_public_api=True)
     return with_public_groups(
-        Organization.objects.filter(
-            status=Organization.Status.CONFIRMED, is_public=True
-        ).exclude(organization_groups__in=excluded_groups)
+        _listed_organizations().exclude(organization_groups__in=excluded_groups)
     )

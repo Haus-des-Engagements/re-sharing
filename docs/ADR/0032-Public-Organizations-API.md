@@ -22,9 +22,9 @@ Until now the application had no machine-readable interface: everything was an H
 
 - an envelope with `version`, `generated_at`, `count`,
 - `areas` and `groups`: slug and display name of every area of activity and every public group that is not excluded, so a client can build filters and labels,
-- `organizations`: `id`, `slug`, `name`, `description`, `city`, `area`, `groups`, `website`, `profile_url`, `updated_at`.
+- `organizations`: `id`, `slug`, `name`, `description`, `city`, `area`, `groups`, `website`, `profile_url`, `logo`, `updated_at`. `logo` was added with [ADR 33](0033-Organization-Logos.md).
 
-`area` is a list although an organization has one area today, so a second area later does not break clients. Area slugs come from the enum member name (`SCHOOL_NURSERY` becomes `school-nursery`); they do not change with the language or with a reworded label.
+`area` is a list although an organization has one area today, so a second area later does not break clients. Area slugs come from the enum member name (`SCHOOL_NURSERY` becomes `school-nursery`); they do not change with the language or with a reworded label. The public list uses the same slugs for its area filter.
 
 **Plain Django, no API framework.** The view lives in `organizations/apis.py` and builds the response with `JsonResponse`. One endpoint with a fixed shape does not justify a new dependency. The version is in the path and in the payload; an incompatible change gets a new path.
 
@@ -35,6 +35,6 @@ Until now the application had no machine-readable interface: everything was an H
 - Nothing changes on deployment: every group starts as not public, and the list looks as before until a group is switched on.
 - Switching a group on publishes the membership of organizations that agreed to be public before group membership was part of that agreement. The wording of the consent in the organization form now names it; whoever switches a group on has to judge whether the existing organizations need to be told.
 - The endpoint has no pagination and no caching. With a few hundred organizations the response takes three queries; a larger installation would need both.
-- The API lists confirmed organizations only. The HTML list still shows every public organization whatever its status; that was not changed here.
+- The API lists confirmed organizations only. The HTML list at first still showed every public organization whatever its status; since the list was rebuilt as cards it shows confirmed organizations only as well.
 - An organization excluded from the API through a group is still on the HTML list and its page is still public. The exclusion decides what other websites get, it does not hide an organization.
 - A second endpoint, authentication or write access would be the point to reconsider an API framework.

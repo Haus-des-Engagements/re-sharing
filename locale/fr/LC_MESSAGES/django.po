@@ -350,9 +350,9 @@ msgid "This organization may be listed publicly on this website."
 msgstr "Cette organisation peut être répertoriée publiquement sur ce site web."
 
 msgid ""
-"Only organization name, description, city, website, area of activity and, "
-"for some groups, the affiliation will be displayed."
-msgstr "Seuls le nom de l'organisation, la description, la ville, le site web, le domaine d'activité et, pour certains groupes, l'affiliation seront affichés."
+"Only organization name, description, logo, city, website, area of activity "
+"and, for some groups, the affiliation will be displayed."
+msgstr "Seuls le nom de l'organisation, la description, le logo, la ville, le site web, le domaine d'activité et, pour certains groupes, l'affiliation seront affichés."
 
 msgid "E-Mail address of the organization"
 msgstr "Adresse e-mail de l'organisation"
@@ -604,8 +604,9 @@ msgstr "Les informations de l'organisation sont publiquement visibles"
 
 msgid ""
 "If checked, we'll show the following information to others: name, "
-"description, city, website, area of activity, affiliation to public groups"
-msgstr "Si coché, nous afficherons les informations suivantes aux autres : nom, description, ville, site web, domaine d'activité, affiliation aux groupes publics"
+"description, logo, city, website, area of activity, affiliation to public "
+"groups"
+msgstr "Si coché, nous afficherons les informations suivantes aux autres : nom, description, logo, ville, site web, domaine d'activité, affiliation aux groupes publics"
 
 msgid "Approval of values"
 msgstr "Approbation des valeurs"
@@ -2191,3 +2192,57 @@ msgstr "Commentaires"
 
 msgid "Add comment"
 msgstr "Ajouter un commentaire"
+
+msgid "Logo"
+msgstr "Logo"
+
+msgid ""
+"Shown with the public information of the organization. It is scaled down "
+"automatically."
+msgstr "Affiché avec les informations publiques de l'organisation et réduit automatiquement."
+
+#, python-format
+msgid "The logo may be at most %(megabytes)s MB large."
+msgstr "Le logo ne doit pas dépasser %(megabytes)s Mo."
+
+msgid "Logo (optional)"
+msgstr "Logo (facultatif)"
+
+msgid ""
+"PNG, JPEG, WebP or GIF with at most 5 MB. The logo is scaled down "
+"automatically and shown with the public information of your organization."
+msgstr "PNG, JPEG, WebP ou GIF de 5 Mo au maximum. Le logo est réduit automatiquement et affiché avec les informations publiques de votre organisation."
+
+#, python-format
+msgid "Logo of %(name)s"
+msgstr "Logo de %(name)s"
+
+msgid "All areas"
+msgstr "Tous les domaines"
+
+msgid "All cities"
+msgstr "Toutes les villes"
+
+msgid "Reset filters"
+msgstr "Réinitialiser les filtres"
+
+msgid "Groups"
+msgstr "Groupes"
+
+#, python-format
+msgid "%(counter)s organization"
+msgid_plural "%(counter)s organizations"
+msgstr[0] "%(counter)s organisation"
+msgstr[1] "%(counter)s organisations"
+
+msgid "Show more"
+msgstr "Afficher plus"
+
+msgid "Show less"
+msgstr "Afficher moins"
+
+msgid "Open the organization's page"
+msgstr "Ouvrir la page de l'organisation"
+
+msgid "No organization matches these filters."
+msgstr "Aucune organisation ne correspond à ces filtres."

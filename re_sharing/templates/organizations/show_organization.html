@@ -131,6 +131,11 @@
         <div class="col-auto">
           <div class="card">
             <div class="card-body">
+              {% if organization.logo %}
+                <img src="{{ organization.logo.url }}"
+                     class="organization-logo mb-3"
+                     alt="{% blocktrans with name=organization.name %}Logo of {{ name }}{% endblocktrans %}" />
+              {% endif %}
               <ul class="list-group list-group-flush">
                 <li class="list-group-item">{{ organization.name }}</li>
                 <li class="list-group-item">

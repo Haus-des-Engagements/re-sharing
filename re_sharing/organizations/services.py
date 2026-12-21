@@ -16,21 +16,13 @@ from .models import BookingPermission
 from .models import Organization
 from .models import OrganizationGroup
 from .models import OrganizationMessage
-from .selectors import with_public_groups
+from .models import delete_logo_file
 
 
 class InvalidOrganizationOperationError(Exception):
     def __init__(self):
         self.message = "You cannot perform this action."
         self.status_code = HTTPStatus.BAD_REQUEST
-
-
-def filter_organizations(organization_name):
-    organizations = Organization.objects.filter(is_public=True)
-
-    if organization_name:
-        organizations = organizations.filter(name__icontains=organization_name)
-    return with_public_groups(organizations)
 
 
 def show_organization(user, organization_slug):
@@ -112,8 +104,11 @@ def create_organization(user, form):
 
 def update_organization(user, form, organization):
     if user_has_admin_bookingpermission(user, organization):
+        replaced_logo = form.initial.get("logo") if "logo" in form.changed_data else ""
+        replaced_logo_name = replaced_logo.name if replaced_logo else ""
         organization = form.save(commit=False)
         organization.save()
+        delete_logo_file(replaced_logo_name)
         # Only update organization_groups if the field exists in the form
         # (non-managers don't have access to this field)
         if "organization_groups" in form.cleaned_data:

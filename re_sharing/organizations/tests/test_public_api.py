@@ -157,6 +157,7 @@ class TestPublicOrganizationsApiView(TestCase):
                 "profile_url": (
                     f"http://testserver/organizations/{self.organization.slug}/"
                 ),
+                "logo": None,
                 "updated_at": timezone.localtime(self.organization.updated).isoformat(),
             }
         ]

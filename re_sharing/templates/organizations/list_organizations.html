@@ -24,42 +24,142 @@
       <p>{% trans "Here you can find all organizations, that decided to share some information publicly." %}</p>
     </div>
   </div>
-  <div class="row">
-    <div id="div_persons_count" class=" col-3">
-      <input type="text"
-             name="organization_name"
+  <form class="row g-2 align-items-center"
+        id="organization-filters"
+        method="get"
+        action="{% url 'organizations:list-organizations' %}"
+        hx-get="{% url 'organizations:list-organizations' %}"
+        hx-target="#list-organizations"
+        hx-trigger="input delay:300ms from:#organization-name, change"
+        hx-push-url="true"
+        hx-indicator="#spinner">
+    <div class="form-floating col-12 col-md-6 col-xl-3">
+      <input type="search"
+             name="name"
              class="form-control"
              placeholder="{% trans 'Search organizations' %}"
-             id="organization_name"
-             hx-get="{% url 'organizations:list-organizations' %}"
-             hx-target="#list-organizations"
-             hx-trigger="keyup"
-             hx-indicator="#spinner" />
+             id="organization-name"
+             value="{{ selected_name }}" />
+      <label for="organization-name">{% trans "Search organizations" %}</label>
+    </div>
+    <div class="form-floating col-12 col-md-6 col-xl-4">
+      <select name="area" class="form-select" id="organization-area">
+        <option value="">{% trans "All areas" %}</option>
+        {% for area in areas %}
+          <option value="{{ area.slug }}"
+                  {% if area.slug == selected_area %}selected{% endif %}>{{ area.label }}</option>
+        {% endfor %}
+      </select>
+      <label for="organization-area">{% trans "Area of activity" %}</label>
+    </div>
+    <div class="form-floating col-12 col-md-6 col-xl-3">
+      <select name="city" class="form-select" id="organization-city">
+        <option value="">{% trans "All cities" %}</option>
+        {% for city in cities %}
+          <option value="{{ city }}"{% if city == selected_city %} selected{% endif %}>{{ city }}</option>
+        {% endfor %}
+      </select>
+      <label for="organization-city">{% trans "City" %}</label>
+    </div>
+    <div class="col-auto">
+      <a class="btn btn-outline-secondary"
+         href="{% url 'organizations:list-organizations' %}">{% trans "Reset filters" %}</a>
     </div>
     <div id="spinner"
          class="spinner-border col-auto htmx-indicator"
          role="status">
       <span class="visually-hidden">Loading...</span>
     </div>
-  </div>
+    {% if groups %}
+      <div class="col-12 d-flex flex-wrap gap-2"
+           role="group"
+           aria-label="{% trans 'Groups' %}">
+        {% for group in groups %}
+          <input type="checkbox"
+                 class="btn-check"
+                 name="group"
+                 id="organization-group-{{ group.slug }}"
+                 value="{{ group.slug }}"
+                 {% if group.slug in selected_group_slugs %}checked{% endif %}
+                 autocomplete="off" />
+          <label class="btn btn-outline-secondary btn-sm"
+                 for="organization-group-{{ group.slug }}">{{ group.name }}</label>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </form>
   <div id="list-organizations" class="mt-4">
     {% partialdef organization-list inline %}
-    {% for organization in organizations %}
-      <div class="card mb-3">
-        <div class="row g-0">
-          <div class="col-md-8">
+    <p class="text-body-secondary" id="organization-count">
+      {% blocktrans count counter=organizations|length trimmed %}
+        {{ counter }} organization
+      {% plural %}
+        {{ counter }} organizations
+      {% endblocktrans %}
+    </p>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
+      {% for organization in organizations %}
+        <div class="col">
+          <article class="card h-100" id="organization-{{ organization.slug }}">
             <div class="card-body">
-              <a class="card-title"
-                 href="{% url 'organizations:show-organization' organization=organization.slug %}">{{ organization.name }}
-              </a>
-              {% for group in organization.public_groups %}
-                <span class="badge text-bg-secondary ms-1">{{ group.name }}</span>
-              {% endfor %}
+              <div class="d-flex align-items-start gap-3 mb-3">
+                {% if organization.logo %}
+                  <img src="{{ organization.logo.url }}"
+                       class="organization-logo"
+                       alt=""
+                       loading="lazy" />
+                {% endif %}
+                <div>
+                  <h2 class="card-title h5 mb-1">{{ organization.name }}</h2>
+                  {% for group in organization.public_groups %}
+                    <span class="badge text-bg-secondary">{{ group.name }}</span>
+                  {% endfor %}
+                </div>
+              </div>
+              <p class="card-text organization-description mb-1" data-clamp>{{ organization.description|linebreaksbr }}</p>
+              <button type="button"
+                      class="btn btn-link btn-sm p-0"
+                      data-clamp-toggle
+                      data-label-more="{% trans 'Show more' %}"
+                      data-label-less="{% trans 'Show less' %}"
+                      aria-expanded="false"
+                      hidden>{% trans "Show more" %}</button>
             </div>
-          </div>
+            <ul class="list-group list-group-flush">
+              <li class="list-group-item">
+                <svg class="fs-5 me-1" width="1em" height="1em">
+                  <use href="#bi-geo-alt" />
+                </svg>
+                {{ organization.city }}
+              </li>
+              <li class="list-group-item">
+                <svg class="fs-5 me-1" width="1em" height="1em">
+                  <use href="#bi-clipboard-heart" />
+                </svg>
+                {{ organization.get_area_of_activity_display }}
+              </li>
+              {% if organization.website %}
+                <li class="list-group-item text-break">
+                  <svg class="fs-5 me-1" width="1em" height="1em">
+                    <use href="#bi-globe2" />
+                  </svg>
+                  <a href="{{ organization.website }}" target="_blank" rel="noopener">{{ organization.website }}</a>
+                </li>
+              {% endif %}
+            </ul>
+            {% if request.user.is_authenticated %}
+              <div class="card-footer bg-transparent">
+                <a href="{% url 'organizations:show-organization' organization=organization.slug %}">
+                  {% trans "Open the organization's page" %}
+                </a>
+              </div>
+            {% endif %}
+          </article>
         </div>
-      </div>
-    {% endfor %}
+      {% empty %}
+        <p id="no-organizations">{% trans "No organization matches these filters." %}</p>
+      {% endfor %}
+    </div>
   {% endpartialdef %}
 </div>
 {% endblock content %}

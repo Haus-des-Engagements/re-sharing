@@ -71,8 +71,8 @@ class OrganizationForm(forms.ModelForm):
     is_public = forms.BooleanField(
         label=_("This organization may be listed publicly on this website."),
         help_text=_(
-            "Only organization name, description, city, website, area of activity "
-            "and, for some groups, the affiliation will be displayed."
+            "Only organization name, description, logo, city, website, area of "
+            "activity and, for some groups, the affiliation will be displayed."
         ),
         required=False,
     )
@@ -83,6 +83,15 @@ class OrganizationForm(forms.ModelForm):
         ),
         help_text=_("Only organization name, time and room will be displayed."),
         required=False,
+    )
+    logo = forms.ImageField(
+        label=_("Logo (optional)"),
+        required=False,
+        help_text=_(
+            "PNG, JPEG, WebP or GIF with at most 5 MB. The logo is scaled down "
+            "automatically and shown with the public information of your "
+            "organization."
+        ),
     )
     email = forms.EmailField(label=_("E-Mail address of the organization"))
     send_booking_emails_only_to_organization = forms.BooleanField(
@@ -162,6 +171,7 @@ class OrganizationForm(forms.ModelForm):
             "name",
             "public_name",
             "description",
+            "logo",
             "street_and_housenb",
             "area_of_activity",
             "zip_code",
@@ -227,6 +237,7 @@ class OrganizationForm(forms.ModelForm):
             Column("name", css_class="form-group col-md-8 mb-0"),
             Column("public_name", css_class="form-group col-md-8 mb-0"),
             Column("description", css_class="form-group col-md-8 mb-0"),
+            Column("logo", css_class="form-group col-md-8 mb-0"),
             Column("area_of_activity", css_class="form-group col-md-8 mb-0"),
             Row(
                 Column("legal_form", css_class="form-group col-md-3 mb-0"),

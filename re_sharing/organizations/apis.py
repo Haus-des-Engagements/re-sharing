@@ -17,11 +17,6 @@ from .selectors import get_public_organizations
 API_VERSION = 1
 
 
-def _area_slug(area: Organization.ActivityArea) -> str:
-    """A stable identifier that does not change with the language or label."""
-    return area.name.lower().replace("_", "-")
-
-
 def _serialize_organization(request: HttpRequest, organization: Organization) -> dict:
     area = Organization.ActivityArea(organization.area_of_activity)
     return {
@@ -30,10 +25,15 @@ def _serialize_organization(request: HttpRequest, organization: Organization) ->
         "name": organization.name,
         "description": organization.description,
         "city": organization.city,
-        "area": [_area_slug(area)],
+        "area": [area.slug],
         "groups": [group.slug for group in organization.public_groups],
         "website": organization.website or None,
         "profile_url": request.build_absolute_uri(organization.get_absolute_url()),
+        "logo": (
+            request.build_absolute_uri(organization.logo.url)
+            if organization.logo
+            else None
+        ),
         "updated_at": timezone.localtime(organization.updated).isoformat(),
     }
 
@@ -50,7 +50,7 @@ def list_public_organizations_api(request: HttpRequest) -> JsonResponse:
             "generated_at": timezone.localtime().isoformat(timespec="seconds"),
             "count": len(organizations),
             "areas": [
-                {"slug": _area_slug(area), "name": str(area.label)}
+                {"slug": area.slug, "name": str(area.label)}
                 for area in Organization.ActivityArea
             ],
             "groups": [

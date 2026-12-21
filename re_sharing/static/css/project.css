@@ -121,3 +121,18 @@ violet: #AA3377, grey: #BBBBBB
     height: 11rem;
     touch-action: none;
 }
+
+/* Organizations */
+.organization-logo {
+    width: 5rem;
+    height: 5rem;
+    flex-shrink: 0;
+    object-fit: contain;
+}
+.organization-description.clamped {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+    overflow: hidden;
+}

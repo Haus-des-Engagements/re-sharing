@@ -6,6 +6,8 @@ from auditlog.models import AuditlogHistoryField
 from auditlog.registry import auditlog
 from django.core.exceptions import ValidationError
 from django.core.files.storage import storages
+from django.core.validators import FileExtensionValidator
+from django.db import transaction
 from django.db.models import CASCADE
 from django.db.models import PROTECT
 from django.db.models import BooleanField
@@ -15,6 +17,7 @@ from django.db.models import DateField
 from django.db.models import EmailField
 from django.db.models import FileField
 from django.db.models import ForeignKey
+from django.db.models import ImageField
 from django.db.models import Index
 from django.db.models import IntegerChoices
 from django.db.models import IntegerField
@@ -32,11 +35,21 @@ from django.utils.translation import gettext_lazy as _
 from django_extensions.db.fields import AutoSlugField
 
 from re_sharing.resources.models import Resource
+from re_sharing.utils.images import resize_image
 from re_sharing.utils.models import TimeStampedModel
+
+# A logo is scaled down to this edge length, see ``Organization.save``.
+LOGO_MAX_EDGE = 512
+LOGO_MAX_UPLOAD_SIZE = 5 * 1024 * 1024
+LOGO_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "gif"]
 
 
 def select_private_storage():
     return storages["private"]
+
+
+def select_default_storage():
+    return storages["default"]
 
 
 def validate_is_pdf(file):
@@ -166,12 +179,32 @@ class OrganizationGroup(TimeStampedModel):
             )
 
 
+def delete_logo_file(name: str) -> None:
+    """Remove a logo that is no longer used, once the change is committed."""
+    if name:
+        transaction.on_commit(lambda: select_default_storage().delete(name))
+
+
 def custom_usage_agreement_upload_to(instance, filename):
     timestamp = timezone.now().strftime("%Y%m%d%H%M%S")
     organization_slug = instance.slug  # Ensure `slug` is populated before saving
     extension = Path(filename).suffix  # Get the file extension
     new_filename = f"{timestamp}_{organization_slug}_usage_agreement{extension}"
     return str(Path("usage_agreements") / new_filename)
+
+
+def logo_upload_to(instance, filename):
+    # A new name for every upload: the name of the uploaded file is not
+    # published, and a replaced logo is not served from a cache.
+    return str(Path("organization_logos") / f"{uuid.uuid4().hex}.webp")
+
+
+def validate_logo_size(file):
+    if file.size > LOGO_MAX_UPLOAD_SIZE:
+        raise ValidationError(
+            _("The logo may be at most %(megabytes)s MB large."),
+            params={"megabytes": LOGO_MAX_UPLOAD_SIZE // (1024 * 1024)},
+        )
 
 
 class Organization(TimeStampedModel):
@@ -203,6 +236,15 @@ class Organization(TimeStampedModel):
         JUSTICE_CRIMINALITY = 13, _("Justice and criminality")
         NOT_MENTIONED = 14, _("Area not yet mentioned")
 
+        @property
+        def slug(self) -> str:
+            """Stable identifier for addresses and the public API."""
+            return self.name.lower().replace("_", "-")
+
+        @classmethod
+        def from_slug(cls, slug: str) -> "Organization.ActivityArea | None":
+            return next((area for area in cls if area.slug == slug), None)
+
     class LegalForm(IntegerChoices):
         NO_LEGAL_FORM = 1, _("Without legal form")
         REGISTERED_ASSOCIATION = 2, _("Registered association")
@@ -232,6 +274,20 @@ class Organization(TimeStampedModel):
         help_text=_("Describe shortly what your organization does."),
     )
     slug = AutoSlugField(populate_from="name", unique=True, editable=False)
+    logo = ImageField(
+        _("Logo"),
+        upload_to=logo_upload_to,
+        storage=select_default_storage,
+        validators=[
+            FileExtensionValidator(allowed_extensions=LOGO_EXTENSIONS),
+            validate_logo_size,
+        ],
+        blank=True,
+        help_text=_(
+            "Shown with the public information of the organization. It is scaled "
+            "down automatically."
+        ),
+    )
     street_and_housenb = CharField(_("Street and housenumber"), max_length=56)
     zip_code = CharField(_("Zip Code"), max_length=12)
     city = CharField(_("City"), max_length=24)
@@ -266,8 +322,8 @@ class Organization(TimeStampedModel):
         default=True,
         help_text=_(
             "If checked, we'll show the following information to others: name, "
-            "description, city, website, area of activity, affiliation to public "
-            "groups"
+            "description, logo, city, website, area of activity, affiliation to "
+            "public groups"
         ),
     )
     show_bookings_on_info_screens = BooleanField(
@@ -311,6 +367,18 @@ class Organization(TimeStampedModel):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        # Whatever is uploaded, only a small WebP image is stored.
+        if self.logo and not self.logo._committed:  # noqa: SLF001
+            self.logo = resize_image(self.logo.file, LOGO_MAX_EDGE)
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        logo_name = self.logo.name
+        result = super().delete(*args, **kwargs)
+        delete_logo_file(logo_name)
+        return result
 
     def is_cancelable(self):
         return self.status != self.Status.REJECTED
