@@ -3393,6 +3393,44 @@ class FreeBookingsQuotaTestMixin:
             )
         return used
 
+    def booking_data(self, start_date, hours=2, compensation=None, **kwargs):
+        start = timezone.make_aware(
+            datetime.datetime.combine(start_date, datetime.time(10))
+        )
+        end = start + datetime.timedelta(hours=hours)
+        data = {
+            "user": self.user.slug,
+            "title": "Meeting",
+            "resource": self.resource.slug,
+            "organization": self.organization.slug,
+            "timespan": [start.isoformat(), end.isoformat()],
+            "start_date": start_date.isoformat(),
+            "end_date": start_date.isoformat(),
+            "start_time": start.time().isoformat(),
+            "end_time": end.time().isoformat(),
+            "compensation": (compensation or self.free_compensation).id,
+            "invoice_address": {},
+            "activity_description": "Meeting",
+            "number_of_attendees": 5,
+        }
+        data.update(kwargs)
+        return data
+
+    def existing_booking(self, **kwargs):
+        defaults = {
+            "title": "existing",
+            "organization": self.organization,
+            "user": self.user,
+            "resource": self.resource,
+            "compensation": self.free_compensation,
+            "start_date": datetime.date(2027, 3, 1),
+            "start_time": datetime.time(10),
+            "end_time": datetime.time(12),
+            "status": BookingStatus.CONFIRMED,
+        }
+        defaults.update(kwargs)
+        return BookingFactory(**defaults)
+
 
 class TestPriceBooking(FreeBookingsQuotaTestMixin, TestCase):
     def setUp(self):
@@ -3588,44 +3626,6 @@ class TestGenerateBookingWithQuota(FreeBookingsQuotaTestMixin, TestCase):
         self.set_up_quota()
         self.other_resource = ResourceFactory()
         self.free_compensation.resource.add(self.other_resource)
-
-    def booking_data(self, start_date, hours=2, compensation=None, **kwargs):
-        start = timezone.make_aware(
-            datetime.datetime.combine(start_date, datetime.time(10))
-        )
-        end = start + datetime.timedelta(hours=hours)
-        data = {
-            "user": self.user.slug,
-            "title": "Meeting",
-            "resource": self.resource.slug,
-            "organization": self.organization.slug,
-            "timespan": [start.isoformat(), end.isoformat()],
-            "start_date": start_date.isoformat(),
-            "end_date": start_date.isoformat(),
-            "start_time": start.time().isoformat(),
-            "end_time": end.time().isoformat(),
-            "compensation": (compensation or self.free_compensation).id,
-            "invoice_address": {},
-            "activity_description": "Meeting",
-            "number_of_attendees": 5,
-        }
-        data.update(kwargs)
-        return data
-
-    def existing_booking(self, **kwargs):
-        defaults = {
-            "title": "existing",
-            "organization": self.organization,
-            "user": self.user,
-            "resource": self.resource,
-            "compensation": self.free_compensation,
-            "start_date": datetime.date(2027, 3, 1),
-            "start_time": datetime.time(10),
-            "end_time": datetime.time(12),
-            "status": BookingStatus.CONFIRMED,
-        }
-        defaults.update(kwargs)
-        return BookingFactory(**defaults)
 
     def test_new_booking_uses_a_free_booking(self):
         booking = generate_booking(self.booking_data(datetime.date(2027, 3, 1)))

@@ -7,6 +7,7 @@ Shared by single bookings (services.py) and booking series
 
 from datetime import date
 from datetime import datetime
+from decimal import Decimal
 
 from django.utils.translation import gettext_lazy as _
 
@@ -40,11 +41,49 @@ def _timespan_bounds(timespan):
     return timespan.lower, timespan.upper
 
 
-def _hourly_total(booking, compensation):
-    if compensation.hourly_rate is None:
-        return None
-    start, end = _timespan_bounds(booking.timespan)
-    return (end - start).total_seconds() / 3600 * compensation.hourly_rate
+def _duration_hours(timespan):
+    start, end = _timespan_bounds(timespan)
+    return Decimal(str((end - start).total_seconds())) / 3600
+
+
+def _set_price(booking, hourly_rate):
+    if hourly_rate is None:
+        booking.hourly_rate = None
+        booking.total_amount = None
+        return
+    # as stored, so that the audit log shows no change where there is none
+    booking.hourly_rate = Decimal(hourly_rate).quantize(Decimal("0.0001"))
+    booking.total_amount = (
+        _duration_hours(booking.timespan) * booking.hourly_rate
+    ).quantize(Decimal("0.01"))
+
+
+def set_current_price(booking, compensation):
+    """Price a booking at the rate the compensation has now."""
+    booking.compensation = compensation
+    _set_price(booking, compensation.hourly_rate)
+
+
+def keeps_agreed_rate(booking, organization, resource, compensation):
+    """
+    Whether an edit leaves the rate the booking was made at in place: it has
+    one, and organization, resource and compensation stay the same.
+    """
+    return (
+        booking.hourly_rate is not None
+        and booking.organization_id == organization.pk
+        and booking.resource_id == resource.pk
+        and booking.compensation_id == compensation.pk
+    )
+
+
+def apply_agreed_price(booking, previous_timespan):
+    """
+    Price an edited booking at its agreed rate. The stored total is kept while
+    the duration is the same, also if it was corrected by hand.
+    """
+    if _duration_hours(booking.timespan) != _duration_hours(previous_timespan):
+        _set_price(booking, booking.hourly_rate)
 
 
 def consumes_free_booking(compensation, resource) -> bool:
@@ -84,7 +123,8 @@ def price_booking(
     reserved=0,
 ):
     """
-    Set compensation, total_amount and uses_free_booking on an unsaved booking.
+    Set compensation, hourly_rate, total_amount and uses_free_booking on an
+    unsaved booking.
 
     A compensation that consumes a free booking (see consumes_free_booking)
     is kept while the organization has a free booking left in the year of the
@@ -105,12 +145,12 @@ def price_booking(
         if remaining is not None:
             if remaining - reserved >= 1:
                 booking.uses_free_booking = True
-                booking.total_amount = None
+                _set_price(booking, None)
                 return booking
             if fallback_compensation is None:
                 raise FreeBookingsExhaustedError(quota_date.year)
             booking.compensation = fallback_compensation
-    booking.total_amount = _hourly_total(booking, booking.compensation)
+    set_current_price(booking, booking.compensation)
     return booking
 
 

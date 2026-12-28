@@ -291,6 +291,17 @@ class Booking(TimeStampedModel):
         related_name="bookings_of_compensation",
         related_query_name="booking_of_compensation",
     )
+    hourly_rate = DecimalField(
+        _("Agreed hourly rate"),
+        help_text=_(
+            "The rate of the compensation when the booking was priced. It stays "
+            "when the rate of the compensation changes later."
+        ),
+        max_digits=12,
+        decimal_places=4,
+        null=True,
+        blank=True,
+    )
     total_amount = DecimalField(
         _("Total amount"),
         max_digits=8,

@@ -33,7 +33,9 @@
                {% if compensation == selected_compensation %}checked{% endif %} />
         <label class="form-check-label" for="{{ compensation.id }}">
           {{ compensation.name }}
-          {% if compensation.hourly_rate is not None %}
+          {% if compensation.pk == agreed_booking.compensation_id %}
+            ({{ agreed_booking.hourly_rate|floatformat:"-2" }} € /{% trans "hour" %})
+          {% elif compensation.hourly_rate is not None %}
             ({{ compensation.hourly_rate }} € /{% trans "hour" %})
           {% endif %}
           {% if compensation.conditions %}: {{ compensation.conditions }}{% endif %}

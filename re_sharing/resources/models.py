@@ -417,3 +417,8 @@ class Compensation(TimeStampedModel):
 
 
 auditlog.register(PermanentCode, exclude_fields=["updated"])
+auditlog.register(
+    Compensation,
+    exclude_fields=["updated"],
+    m2m_fields={"resource", "organization_groups"},
+)

@@ -391,20 +391,49 @@ def test_save_model_keeps_pricing_of_quota_priced_series(limited_series_setup):
 
 
 @pytest.mark.django_db()
-def test_save_model_syncs_pricing_of_legacy_series(limited_series_setup):
-    series = limited_series_setup["make_series"](is_quota_priced=False)
+def test_save_model_keeps_prices_of_existing_bookings(limited_series_setup):
+    series = limited_series_setup["make_series"](
+        is_quota_priced=False,
+        compensation=CompensationFactory(hourly_rate=12),
+        total_amount_per_booking=24,
+    )
     booking = BookingFactory(
         title="legacy-one",
         booking_series=series,
         organization=series.organization,
-        compensation=limited_series_setup["paid_compensation"],
-        total_amount=30,
+        compensation=series.compensation,
+        hourly_rate=12,
+        total_amount=24,
     )
+    old_compensation = series.compensation
+    series.compensation = limited_series_setup["paid_compensation"]
+    series.total_amount_per_booking = 30
+    series.title = "New Title"
 
     limited_series_setup["admin"].save_model(
         request=limited_series_setup["request"], obj=series, form=None, change=True
     )
 
     booking.refresh_from_db()
-    assert booking.compensation == limited_series_setup["free_compensation"]
-    assert booking.total_amount is None
+    assert booking.title == "New Title"
+    assert booking.compensation == old_compensation
+    assert booking.hourly_rate == 12  # noqa: PLR2004
+    assert booking.total_amount == 24  # noqa: PLR2004
+
+
+@pytest.mark.django_db()
+def test_generate_bookings_action_uses_the_current_rate(limited_series_setup):
+    series = limited_series_setup["make_series"](
+        is_quota_priced=False,
+        compensation=limited_series_setup["paid_compensation"],
+        total_amount_per_booking=20,
+    )
+
+    limited_series_setup["admin"].generate_bookings(
+        limited_series_setup["request"], BookingSeries.objects.filter(id=series.id)
+    )
+
+    totals = Booking.objects.filter(booking_series=series).values_list(
+        "total_amount", flat=True
+    )
+    assert list(totals) == [30, 30, 30]

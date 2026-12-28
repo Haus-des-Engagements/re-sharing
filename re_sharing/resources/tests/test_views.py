@@ -6,6 +6,7 @@ from http import HTTPStatus
 from io import BytesIO
 
 import pytest
+from auditlog.models import LogEntry
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.test import RequestFactory
@@ -556,6 +557,29 @@ class TestManagerEditCompensationView(TestCase):
         self.compensation.refresh_from_db()
         assert self.compensation.name == "Updated Name"
         assert self.compensation.hourly_rate == 15  # noqa: PLR2004
+
+    def test_rate_change_is_recorded_with_the_manager(self):
+        self.client.force_login(self.manager_user)
+        self.client.post(
+            self._url(),
+            data={
+                "name": "Old Name",
+                "conditions": "Old conditions",
+                "hourly_rate": "15",
+                "is_active": True,
+            },
+        )
+
+        entry = LogEntry.objects.get_for_object(self.compensation).first()
+        assert entry.action == LogEntry.Action.UPDATE
+        assert entry.changes["hourly_rate"] == ["10", "15"]
+        assert entry.actor == self.manager_user
+
+    def test_linking_a_resource_is_recorded(self):
+        self.compensation.resource.add(ResourceFactory())
+
+        entry = LogEntry.objects.get_for_object(self.compensation).first()
+        assert entry.changes["resource"]["operation"] == "add"
 
     def test_invalid_post_shows_form_again(self):
         self.client.force_login(self.manager_user)
@@ -1124,6 +1148,72 @@ class GetCompensationsFreeBookingsViewTest(TestCase):
 
         assert "Free of charge" in content
         assert "1 free booking left in 2027" in content
+
+    def paid_booking(self):
+        """Made at 15 €/h, before the rate was raised to 25 €/h."""
+        booking = BookingFactory(
+            title="agreed",
+            organization=self.organization,
+            resource=self.resource,
+            compensation=self.paid_compensation,
+            start_date=date(2027, 6, 1),
+            hourly_rate=15,
+            total_amount=30,
+        )
+        self.paid_compensation.hourly_rate = 25
+        self.paid_compensation.save()
+        return booking
+
+    def deactivate_paid_compensation(self):
+        self.paid_compensation.is_active = False
+        self.paid_compensation.save()
+
+    def test_edit_shows_the_agreed_rate(self):
+        booking = self.paid_booking()
+
+        content = self.get_choices(
+            selected_compensation=self.paid_compensation.id, booking=booking.id
+        )
+
+        assert "(15 € /" in content
+        assert "(25 € /" not in content
+        assert "checked" in content
+
+    def test_new_booking_shows_the_current_rate(self):
+        self.paid_booking()
+
+        assert "(25 € /" in self.get_choices()
+
+    def test_edit_shows_the_current_rate_for_another_resource(self):
+        booking = self.paid_booking()
+        other = ResourceFactory()
+        self.paid_compensation.resource.add(other)
+
+        content = self.get_choices(booking=booking.id, resource=other.id)
+
+        assert "(25 € /" in content
+
+    def test_edit_offers_the_deactivated_compensation_of_the_booking(self):
+        booking = self.paid_booking()
+        self.deactivate_paid_compensation()
+
+        content = self.get_choices(
+            selected_compensation=self.paid_compensation.id, booking=booking.id
+        )
+
+        assert "(15 € /" in content
+        assert "checked" in content
+
+    def test_deactivated_compensation_is_not_offered_otherwise(self):
+        booking = self.paid_booking()
+        self.deactivate_paid_compensation()
+        other = ResourceFactory()
+        self.paid_compensation.resource.add(other)
+
+        assert "Hourly rate" not in self.get_choices()
+        assert "Hourly rate" not in self.get_choices(
+            booking=booking.id, resource=other.id
+        )
 
     def test_edit_moved_to_an_exhausted_year_hides_the_compensation(self):
         booking = self.use_free_bookings(1)[0]

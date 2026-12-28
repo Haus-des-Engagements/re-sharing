@@ -1171,6 +1171,14 @@ msgstr "Voraussetzungen"
 msgid "Hourly Rate"
 msgstr "Preis pro Stunde"
 
+msgid "Agreed hourly rate"
+msgstr "Vereinbarter Preis pro Stunde"
+
+msgid ""
+"The rate of the compensation when the booking was priced. It stays when the "
+"rate of the compensation changes later."
+msgstr "Der Preis pro Stunde, zu dem die Buchung berechnet wurde. Er bleibt, wenn der Preis der Gegenleistung später geändert wird."
+
 msgid "Daily Rate"
 msgstr "Preis pro Tag"
 

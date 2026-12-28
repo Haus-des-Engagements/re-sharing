@@ -24,11 +24,13 @@ from re_sharing.bookings.models import BookingSeries
 from re_sharing.bookings.services_booking_series import create_rrule
 from re_sharing.bookings.services_pricing import FreeBookingsExhaustedError
 from re_sharing.bookings.services_pricing import _as_date
-from re_sharing.bookings.services_pricing import _hourly_total
+from re_sharing.bookings.services_pricing import apply_agreed_price
 from re_sharing.bookings.services_pricing import consumes_free_booking
 from re_sharing.bookings.services_pricing import get_usable_fallback_compensation
+from re_sharing.bookings.services_pricing import keeps_agreed_rate
 from re_sharing.bookings.services_pricing import needs_quota_reevaluation
 from re_sharing.bookings.services_pricing import price_booking
+from re_sharing.bookings.services_pricing import set_current_price
 from re_sharing.organizations.mails import send_booking_cancellation_email
 from re_sharing.organizations.mails import send_booking_confirmation_email
 from re_sharing.organizations.mails import send_booking_not_available_email
@@ -246,6 +248,8 @@ def generate_booking(booking_data):
         reevaluate_quota = needs_quota_reevaluation(
             booking, organization, compensation, booking_data["start_date"]
         )
+        keep_rate = keeps_agreed_rate(booking, organization, resource, compensation)
+        previous_timespan = booking.timespan
 
         # Update the existing object's fields
         booking.user = user
@@ -262,12 +266,15 @@ def generate_booking(booking_data):
         booking.invoice_address = booking_data["invoice_address"]
         booking.activity_description = booking_data["activity_description"]
 
-        if reevaluate_quota:
+        if reevaluate_quota and (
+            not keep_rate or consumes_free_booking(compensation, resource)
+        ):
             price_booking(booking, compensation, exclude_booking=booking)
+        elif keep_rate:
+            apply_agreed_price(booking, previous_timespan)
         else:
             # Other edits keep whether the booking is free (uses_free_booking)
-            booking.compensation = compensation
-            booking.total_amount = _hourly_total(booking, compensation)
+            set_current_price(booking, compensation)
 
     else:
         # Create a new booking object
@@ -543,7 +550,8 @@ def get_booking_activity_stream(booking):
         change_details = []
 
         for field, values in changes.items():
-            if field in {"end_date", "timespan"}:
+            # a new hourly rate shows in the total amount
+            if field in {"end_date", "timespan", "hourly_rate"}:
                 continue
             processed_change = process_field_changes(field, values)
             change_details.append(processed_change)

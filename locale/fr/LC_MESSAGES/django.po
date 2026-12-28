@@ -821,6 +821,14 @@ msgstr "Conditions"
 msgid "Hourly Rate"
 msgstr "Tarif horaire"
 
+msgid "Agreed hourly rate"
+msgstr "Tarif horaire convenu"
+
+msgid ""
+"The rate of the compensation when the booking was priced. It stays when the "
+"rate of the compensation changes later."
+msgstr "Le tarif horaire appliqué lors de la réservation. Il reste inchangé si le tarif de la compensation est modifié plus tard."
+
 msgid ""
 "If no group is selected, the compensation is bookable for all organizations."
 msgstr "Si aucun groupe n'est sélectionné, la compensation est réservable pour toutes les organisations."

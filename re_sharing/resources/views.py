@@ -29,6 +29,7 @@ from re_sharing.resources.models import Location
 from re_sharing.resources.models import Resource
 from re_sharing.resources.models import ResourceImage
 from re_sharing.resources.models import ResourceRestriction
+from re_sharing.resources.selectors import get_agreed_booking
 from re_sharing.resources.selectors import get_bookable_compensations
 from re_sharing.resources.selectors import get_compensations_for
 from re_sharing.resources.selectors import get_paid_fallback_compensations
@@ -278,6 +279,8 @@ def get_compensations(request, selected_compensation=None):
         )
     ):
         fallback_compensations = get_paid_fallback_compensations(organization, resource)
+    # an edited booking keeps the rate it was made at
+    agreed_booking = get_agreed_booking(booking, organization, resource)
     selected_fallback = request.POST.get("fallback_compensation") or None
     if selected_fallback is not None:
         selected_fallback = int(selected_fallback)
@@ -300,6 +303,7 @@ def get_compensations(request, selected_compensation=None):
             "quota_year": start_date.year,
             "fallback_compensations": fallback_compensations,
             "selected_fallback": selected_fallback,
+            "agreed_booking": agreed_booking,
         },
     )
 

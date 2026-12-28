@@ -18,13 +18,38 @@ from .models import Compensation
 from .models import Resource
 
 
+def is_same_offer(booking, organization: Organization, resource: Resource) -> bool:
+    """Whether an edited booking stays with its organization and resource."""
+    return (
+        booking is not None
+        and booking.organization_id == organization.pk
+        and booking.resource_id == resource.pk
+    )
+
+
+def get_agreed_booking(booking, organization: Organization, resource: Resource):
+    """The edited booking if it keeps the hourly rate it was made at."""
+    if is_same_offer(booking, organization, resource) and (
+        booking.hourly_rate is not None
+    ):
+        return booking
+    return None
+
+
 def get_compensations_for(
-    organization: Organization, resource: Resource
+    organization: Organization, resource: Resource, booking=None
 ) -> QuerySet[Compensation]:
-    """Active compensations the organization may book for the resource."""
+    """
+    Active compensations the organization may book for the resource. While an
+    existing booking is edited within its organization and resource, its own
+    compensation is offered even if it was deactivated since.
+    """
+    offered = Q(is_active=True)
+    if is_same_offer(booking, organization, resource):
+        offered |= Q(pk=booking.compensation_id)
     org_groups = organization.organization_groups.all()
     return (
-        Compensation.objects.filter(is_active=True)
+        Compensation.objects.filter(offered)
         .filter(Q(resource=resource) | Q(resource=None))
         .filter(Q(organization_groups__in=org_groups) | Q(organization_groups=None))
         .distinct()
@@ -66,7 +91,7 @@ def get_bookable_compensations(
     A resource that is exempt from free bookings is outside the allowance:
     all its compensations are offered and no remaining count is given.
     """
-    compensations = get_compensations_for(organization, resource)
+    compensations = get_compensations_for(organization, resource, booking)
     if resource.exempt_from_free_bookings:
         return compensations, None
     keeps_current = (

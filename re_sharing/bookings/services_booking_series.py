@@ -35,6 +35,7 @@ from re_sharing.bookings.services_pricing import FreeBookingsExhaustedError
 from re_sharing.bookings.services_pricing import get_usable_fallback_compensation
 from re_sharing.bookings.services_pricing import price_booking
 from re_sharing.bookings.services_pricing import series_needs_fallback
+from re_sharing.bookings.services_pricing import set_current_price
 from re_sharing.organizations.mails import send_booking_series_cancellation_email
 from re_sharing.organizations.mails import send_manager_new_booking_series_email
 from re_sharing.organizations.models import Organization
@@ -453,9 +454,8 @@ def price_series_bookings(booking_series, bookings):
     dropped = 0
     for booking in sorted(bookings, key=lambda booking: booking.start_date):
         if booking.status == BookingStatus.UNAVAILABLE:
-            # not priced, the room is taken
-            booking.compensation = booking_series.compensation
-            booking.total_amount = booking_series.total_amount_per_booking
+            # not priced against the allowance, the room is taken
+            set_current_price(booking, booking_series.compensation)
             booking.uses_free_booking = False
             kept.append(booking)
             continue
@@ -499,13 +499,12 @@ def generate_bookings(booking_series, start, end):
             start_time=booking_series.start_time,
             end_date=occurrence.date(),
             end_time=booking_series.end_time,
-            compensation=booking_series.compensation,
-            total_amount=booking_series.total_amount_per_booking,
             booking_series=booking_series,
             auto_generated_on=timezone.now(),
             invoice_address=booking_series.invoice_address,
             activity_description=booking_series.activity_description,
         )
+        set_current_price(booking, booking_series.compensation)
         if booking.resource.is_booked(booking.timespan):
             booking.status = BookingStatus.UNAVAILABLE
         return booking
@@ -514,7 +513,7 @@ def generate_bookings(booking_series, start, end):
     with concurrent.futures.ThreadPoolExecutor() as executor:
         bookings = list(executor.map(create_booking_series_booking, occurrences))
 
-    # Series created before the free bookings limit keep the series pricing
+    # Series created before the free bookings limit are not priced against it
     if not booking_series.is_quota_priced:
         return bookings
     kept, _dropped = price_series_bookings(booking_series, bookings)

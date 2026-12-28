@@ -218,19 +218,13 @@ class BookingSeriesAdmin(ImportExportMixin, admin.ModelAdmin):
             previous = BookingSeries.objects.get(pk=obj.pk)
             bookings = Booking.objects.filter(booking_series=obj)
 
-            # Occurrences of a quota-priced series are priced individually, so
-            # their compensation and amount are left alone.
-            synced_fields = ["organization", "user", "title"]
-            if not obj.is_quota_priced:
-                synced_fields += ["compensation", "total_amount"]
+            # Existing bookings keep their compensation and price; changes to
+            # those of the series apply to dates added later.
             for booking in bookings:
                 booking.organization = obj.organization
                 booking.user = obj.user
                 booking.title = obj.title
-                if not obj.is_quota_priced:
-                    booking.compensation = obj.compensation
-                    booking.total_amount = obj.total_amount_per_booking
-            Booking.objects.bulk_update(bookings, synced_fields)
+            Booking.objects.bulk_update(bookings, ["organization", "user", "title"])
 
             if previous.rrule != obj.rrule:
                 if "COUNT" not in obj.rrule and "UNTIL" not in obj.rrule:
