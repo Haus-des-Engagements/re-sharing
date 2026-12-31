@@ -14,6 +14,20 @@
 - **WHEN** the endpoint is called with `period=past`
 - **THEN** the answer holds the past event only
 
+### Requirement: The list can be narrowed by kind and category
+
+The endpoint SHALL accept a kind and a category slug, alone, together and with `period`. Every event SHALL carry its category or none, and the answer SHALL list all categories with slug and name.
+
+#### Scenario: Upcoming events of one category
+
+- **WHEN** the endpoint is called with the slug of a category that has one upcoming and one past event
+- **THEN** the answer holds the upcoming event only
+
+#### Scenario: Unknown category
+
+- **WHEN** the endpoint is called with a category that does not exist
+- **THEN** the answer is an empty list with status 200
+
 ### Requirement: The API shows whether registration is possible
 
 Every event SHALL carry a registration state (open, waiting list, closed or cancelled) and the address of its registration page.

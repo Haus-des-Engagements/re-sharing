@@ -2,7 +2,7 @@
 
 ### Requirement: Invoices follow the free cancellation deadline
 
-The daily command SHALL create one final invoice for every registered participant of a confirmed course whose cancellation deadline has passed, with the price stored in the registration. It SHALL create none for undecided or cancelled courses, for cancelled registrations, or for a price of zero.
+The daily command SHALL create one final invoice for every registered participant of a confirmed course who can no longer cancel free of charge, with the price stored in the registration. It SHALL create none for undecided or cancelled courses, for cancelled registrations, or for a price of zero.
 
 #### Scenario: Confirmed course
 
@@ -19,6 +19,16 @@ The daily command SHALL create one final invoice for every registered participan
 
 - **WHEN** the deadline has passed and the course is not decided
 - **THEN** no invoice is created
+
+#### Scenario: Confirmed after the deadline
+
+- **WHEN** a course is confirmed two days after its cancellation deadline
+- **THEN** the next run requests the invoices
+
+#### Scenario: Cancelled while invoices are created
+
+- **WHEN** a manager cancels a course while the command runs
+- **THEN** no further invoice is requested and the page lists those already requested
 
 #### Scenario: Participant stays away
 
@@ -65,12 +75,17 @@ The request SHALL be recorded before the accounting system is called. When its a
 
 ### Requirement: Refused invoices can be corrected
 
-When the accounting system refuses an invoice, its message SHALL be shown to managers, who SHALL be able to correct the data and request it again. One refusal SHALL not stop the other invoices.
+When the accounting system refuses an invoice, its message SHALL be shown to managers, who SHALL be able to correct the data and request it again. One refusal SHALL not stop the other invoices. When the accounting system refuses the connection itself, the run SHALL stop, managers SHALL be informed once, and the invoices SHALL be requested by the next run.
 
 #### Scenario: Wrong postal code
 
 - **WHEN** one of 8 invoices is refused because of the postal code
 - **THEN** 7 invoices are created and the eighth shows the message and can be requested again
+
+#### Scenario: Wrong credentials
+
+- **WHEN** the accounting system answers the first of 8 requests with status 401
+- **THEN** the run stops, no invoice is failed or unclear, and the next run requests all 8
 
 ### Requirement: Payment status is visible
 

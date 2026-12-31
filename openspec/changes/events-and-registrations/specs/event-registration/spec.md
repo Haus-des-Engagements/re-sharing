@@ -26,11 +26,11 @@ Anybody SHALL be able to register, logged in or not, for a published or confirme
 
 ### Requirement: Users see their registrations
 
-The dashboard SHALL list the registrations a user made while logged in and SHALL offer cancelling under the same rules as the personal link. A user SHALL not see registrations of others.
+The dashboard SHALL list the registrations a user made while logged in and SHALL link each to its page, which offers cancelling under the same rules as the personal link. A user SHALL not see registrations of others.
 
-#### Scenario: Cancel on the dashboard
+#### Scenario: Cancel from the dashboard
 
-- **WHEN** a user cancels a course registration on the dashboard before the cancellation deadline
+- **WHEN** a user opens a course registration from the dashboard and cancels it before the cancellation deadline
 - **THEN** the registration is cancelled and the cancellation email is sent
 
 #### Scenario: Earlier guest registration
@@ -77,7 +77,7 @@ When no place is free, a visitor SHALL be able to join the waiting list with the
 
 ### Requirement: Waiting people move up
 
-When a place becomes free in a gathering, or in a course more than the configured number of days before its cancellation deadline, the first waiting person SHALL be registered at once and informed. Later, a course SHALL register nobody automatically: all waiting people SHALL be informed, and the first to accept SHALL get the place.
+When a place becomes free in a gathering, or in a course more than the configured number of days before its cancellation deadline, the first waiting person SHALL be registered at once and informed. Later, a course SHALL register nobody without their consent, neither automatically nor by a manager: all waiting people SHALL be informed, and the first to accept SHALL get the place. The registration deadline SHALL end new entries on the list, not moving up.
 
 #### Scenario: Cancellation in good time
 
@@ -88,6 +88,16 @@ When a place becomes free in a gathering, or in a course more than the configure
 
 - **WHEN** a place in a course becomes free one day before the cancellation deadline and two people are waiting
 - **THEN** both receive an email, nobody is registered automatically, and nobody owes the price without accepting
+
+#### Scenario: Manager chooses a waiting person late
+
+- **WHEN** a manager picks a waiting person for a free place after the cancellation deadline of a course
+- **THEN** the person is offered the place and is registered only after accepting
+
+#### Scenario: Place becomes free after the registration deadline
+
+- **WHEN** a participant of a gathering cancels after the registration deadline and a person is waiting
+- **THEN** that person is registered and informed
 
 #### Scenario: Two people accept the same place
 
@@ -129,22 +139,41 @@ A course registration SHALL store the price valid at that moment, reduced when t
 
 ### Requirement: Participants cancel by themselves
 
-A participant SHALL be able to cancel by the personal link or, with an account, on the dashboard: a gathering until it starts, a course until its cancellation deadline. Afterwards only a manager SHALL cancel a course registration.
+A participant SHALL be able to cancel by the personal link or, with an account, on the dashboard: a gathering until it starts, a course until its cancellation deadline, and longer while it is undecided or its sessions were changed. Afterwards only a manager SHALL cancel a course registration.
 
 #### Scenario: Cancel in time
 
 - **WHEN** a participant cancels a course before the deadline
 - **THEN** a cancellation email is sent, no invoice is created, and the place goes to the waiting list or is free again
 
+#### Scenario: Undecided after the deadline
+
+- **WHEN** a participant opens the link of a course that is not decided although its cancellation deadline has passed
+- **THEN** cancelling is free
+
 #### Scenario: Cancel too late
 
-- **WHEN** a participant opens the link after the deadline of a course
+- **WHEN** a participant opens the link of a confirmed course after its deadline
 - **THEN** the page says that the price is due and shows how to reach the team
 
 #### Scenario: Registering after the deadline
 
 - **WHEN** a person opens the form of a course whose cancellation deadline has passed
 - **THEN** the form says before submitting that cancelling is no longer free
+
+### Requirement: Registering for a course is recognisable as an order
+
+Directly before submitting, the form of a course SHALL show title, dates, price and the end of free cancellation, and link the terms. The button SHALL say that the registration costs money. The same SHALL hold for joining the waiting list, where the form SHALL say that a place can become binding automatically, and for accepting an offered place.
+
+#### Scenario: Paid course
+
+- **WHEN** a visitor opens the form of a course
+- **THEN** the button says that the registration costs money and price and dates are shown directly above it
+
+#### Scenario: Terms missing
+
+- **WHEN** no address of the terms is configured and a manager publishes a course
+- **THEN** the course stays a draft and the reason is shown
 
 ### Requirement: Participants are reminded
 
@@ -157,7 +186,7 @@ Every registered participant SHALL receive one reminder two days before the firs
 
 ### Requirement: The form is protected against abuse
 
-The form SHALL contain a hidden trap field and SHALL limit attempts per IP address and per email address. It SHALL not use a captcha.
+The form SHALL contain a hidden trap field and SHALL limit attempts per IP address and per email address. The limits SHALL hold across all server processes. It SHALL not use a captcha.
 
 #### Scenario: Trap field filled
 
@@ -175,9 +204,19 @@ A command SHALL import registrations for an event from a CSV file as confirmed r
 
 ### Requirement: Personal data is removed
 
-The daily command SHALL empty the personal data of registrations when the configured number of days since the last session has passed, except where an invoice is not yet settled.
+The daily command SHALL empty the personal data of registrations when the configured number of days since the last session has passed, except where an invoice is not yet settled. The email log SHALL keep no content of emails about registrations, SHALL show them to managers of events only, and SHALL drop them after the same number of days. The audit log SHALL hold no personal data of participants. Registrations that were never confirmed SHALL be deleted seven days after they expired.
 
 #### Scenario: Open invoice
 
 - **WHEN** the time has passed and one of ten registrations has an unpaid invoice
 - **THEN** nine registrations are anonymised and the tenth is unchanged
+
+#### Scenario: Manager without permission reads the email log
+
+- **WHEN** a manager without the permission for events opens the email log
+- **THEN** no email about a registration is listed
+
+#### Scenario: Never confirmed
+
+- **WHEN** the command runs eight days after a registration expired without confirmation
+- **THEN** the registration no longer exists
