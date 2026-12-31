@@ -7,6 +7,7 @@ from django.core import mail
 from django.core.exceptions import PermissionDenied
 from django.test import TestCase
 from django.utils import timezone
+from freezegun import freeze_time
 
 from re_sharing.agreements.forms import ManagerAgreementEditForm
 from re_sharing.agreements.models import Agreement
@@ -92,23 +93,26 @@ class ScheduleAgreementEndTest(EndingTestBase):
         assert notified.status_note.startswith("The agreement ends on")
         assert before.status == Collection.Status.NOTIFIED
 
+    # Mid-month, so that the next period starts after "tomorrow"
+    @freeze_time("2026-12-15 11:00:00")
     def test_moving_end_later_recreates_planned_periods(self):
+        today = timezone.localdate()
         kind = AgreementKindFactory(collection_day=5)
         agreement = AgreementFactory(
             kind=kind, status=Agreement.Status.ACTIVE, start_date=date(2026, 1, 1)
         )
         SepaMandateFactory(agreement=agreement)
         manager = make_manager(kind.organization_group)
-        first = create_due_collections(self.today)
+        first = create_due_collections(today)
         assert first
 
-        schedule_agreement_end(manager, agreement, self.today + timedelta(days=1))
+        schedule_agreement_end(manager, agreement, today + timedelta(days=1))
         assert not agreement.collections_of_agreement.filter(
             period_start__gt=agreement.end_date
         ).exists()
 
-        schedule_agreement_end(manager, agreement, self.today + timedelta(days=365))
-        again = create_due_collections(self.today)
+        schedule_agreement_end(manager, agreement, today + timedelta(days=365))
+        again = create_due_collections(today)
         assert {c.period_start for c in again} == {c.period_start for c in first}
 
     def test_daily_command_ends_after_the_date(self):
