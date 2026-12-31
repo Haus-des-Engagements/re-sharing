@@ -77,4 +77,3 @@ The upgrade SHALL replace each kind's form type by field definitions with the ke
 
 - **WHEN** the upgrade runs on a kind with the coworking form type
 - **THEN** the kind has the required fields `desks` and `hours_per_week` and its agreements show their stored answers with these labels
-

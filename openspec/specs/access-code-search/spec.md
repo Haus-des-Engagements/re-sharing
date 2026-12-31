@@ -168,4 +168,3 @@ The system SHALL restrict access-code search to authenticated managers, and SHAL
 
 - **WHEN** an anonymous user requests the booking list with an access-code search
 - **THEN** the system redirects the user to the login page
-

@@ -41,4 +41,3 @@ The system SHALL require users with staff status, superusers and managers to hav
 
 - **WHEN** `REQUIRE_STAFF_MFA` is off
 - **THEN** managers without authenticator are not redirected
-

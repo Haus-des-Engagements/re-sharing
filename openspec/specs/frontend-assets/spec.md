@@ -30,4 +30,3 @@ Pages SHALL load the minified Bootstrap stylesheet and the minified Bootstrap Ja
 
 - **WHEN** the standalone bookings webview is opened
 - **THEN** the HTML references `bootstrap.min.css` and `bootstrap.bundle.min.js`
-
