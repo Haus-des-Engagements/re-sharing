@@ -36,26 +36,19 @@
       <script defer src="{% static 'js/project.js' %}"></script>
       <script defer src="{% static 'js/sorttable.js' %}"></script>
       <script defer src="{% static 'js/vendors/htmx/htmx_2.0.1.min.js' %}"></script>
-      <!-- Matomo -->
-      <script>
-        var _paq = window._paq = window._paq || [];
-        /* tracker methods like "setCustomDimension" should be called before "trackPageView" */
-        _paq.push(['trackPageView']);
-        _paq.push(['enableLinkTracking']);
-        (function() {
-          var u = "//analytics.app.haus-des-engagements.de/";
-          _paq.push(['setTrackerUrl', u + 'matomo.php']);
-          _paq.push(['setSiteId', '1']);
-          var d = document,
-            g = d.createElement('script'),
-            s = d.getElementsByTagName('script')[0];
-          g.async = true;
-          g.src = u + 'matomo.js';
-          s.parentNode.insertBefore(g, s);
-        })();
-      </script>
-      <!-- End Matomo Code -->
     {% endblock javascript %}
+    {% if plausible_script_url %}
+      <!-- Privacy-friendly analytics by Plausible -->
+      <script async src="{{ plausible_script_url }}"></script>
+      <script>
+        window.plausible = window.plausible || function() {
+          (plausible.q = plausible.q || []).push(arguments)
+        }, plausible.init = plausible.init || function(i) {
+          plausible.o = i || {}
+        };
+        plausible.init()
+      </script>
+    {% endif %}
   </head>
   <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
         class="{% block bodyclass %}{% endblock bodyclass %}">

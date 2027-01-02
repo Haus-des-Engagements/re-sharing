@@ -231,6 +231,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "re_sharing.users.context_processors.allauth_settings",
                 "re_sharing.lending.context_processors.lending",
+                "re_sharing.utils.context_processors.analytics",
             ],
         },
     },
@@ -385,6 +386,11 @@ AUDITLOG_DISABLE_REMOTE_ADDR = True
 # Switches material lending on or off. When off, its pages answer "not found"
 # and navigation and dashboard show no lending entry.
 LENDING_ENABLED = env.bool("LENDING_ENABLED", default=True)
+
+# ANALYTICS
+# ------------------------------------------------------------------------------
+# Full address of the Plausible script. When empty, no page includes it.
+PLAUSIBLE_SCRIPT_URL = env("PLAUSIBLE_SCRIPT_URL", default="")
 
 # DJANGO TASKS
 # ------------------------------------------------------------------------------

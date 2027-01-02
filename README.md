@@ -133,6 +133,14 @@ What lending needs is maintained in the admin and by managers:
 - **Pausing:** while a "Lending pause" is active, the borrow page shows its message above the items and nobody, managers included, can request a loan. Existing loans are not affected.
 - **What:** managers maintain the items with stock, price per day and images under Management → Lendable Items.
 
+#### Analytics
+
+Every page based on `base.html` can load a [Plausible](https://plausible.io) script.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PLAUSIBLE_SCRIPT_URL` | none | Full address of the script, e.g. `https://analytics.example.com/js/pa-XXXX.js`. When it is not set, the script is left out. |
+
 ## Basic Commands
 
 ### Setting Up Your Users
